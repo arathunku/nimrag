@@ -1,44 +1,122 @@
 defmodule Nimrag.Api do
-  alias Nimrag.Client
-  alias Nimrag.OAuth1Token
-  alias Nimrag.Auth
-
-  require Logger
-
   @moduledoc """
-  Module to interact with Garmin's API **after** authentication.
+  Makes requests to Garmin's Personal API **after** a `Nimrag.Personal.Client` is built.
 
-  It handles common patterns of making the requests, pagination, list, etc.
+  The bearer token is requested or refreshed automatically before a request, so a successful
+  call returns `{:ok, %Req.Response{}, client}` and the updated client must be used for the next
+  one.
 
-  By default first argument is always the client, second options to Req, and
-  all requests are executed against "connectapi" subdomain unless specified otherwise.
+  A failure is one of three shapes:
 
-  OAuth2 token may get refreshed automatically if expired. This is why all responses
-  return `{:ok, %Req.Response{}, client}` or `{:error, %Req.Response{}}`.
+  * `{:error, %Req.Response{}}` - Garmin answered with a non-2xx status.
+  * `{:error, %Nimrag.Error{}}` - nimrag failed: the rate limit denied the request, the URL is
+    for another host, no token could be obtained, or a typed function couldn't decode a 200
+    body. Its `reason` tells them apart.
+  * `{:error, exception}` - a transport error during a request, for example
+    `Req.TransportError`.
+
+  After an error, the client with any token exchanged during the call is in
+  `response.private.client` of a `Req.Response` and in the `client` field of a
+  `Nimrag.Error`. A transport error carries no client.
   """
 
+  alias Nimrag.Personal.Auth
+  alias Nimrag.Personal.Client
+
+  @doc """
+  Sends a GET request with `opts` (`Req` options, `:url` being relative to the client's host)
+  and the client's bearer token.
+
+  Applies the client's rate limit first, then requests or refreshes the token when needed. Returns
+  `{:ok, response, client}` for a 2xx status, `client` being the one to use for the next call.
+  A retry by `Req` repeats the rate limit check but not the token exchange: once a token is
+  ready, the retries of the call reuse it.
+
+  Errors are described in the module doc.
+  """
   @spec get(Client.t(), Keyword.t()) ::
-          {:ok, Req.Response.t(), Client.t()} | {:error, Req.Response.t()}
+          {:ok, Req.Response.t(), Client.t()}
+          | {:error, Req.Response.t() | Nimrag.Error.t() | Exception.t()}
   def get(%Client{} = client, opts) do
-    client
-    |> req(opts)
+    client.req
+    |> Req.merge(opts)
+    |> Req.Request.put_private(:client, client)
+    |> Req.Request.append_request_steps(
+      req_nimrag_rate_limit: &rate_limit/1,
+      req_nimrag_bearer: &bearer/1
+    )
+    |> Req.Request.append_response_steps(req_nimrag_attach_client: &attach_client/1)
     |> Req.get()
     |> case do
-      {:ok, %{status: 200} = resp} -> {:ok, resp, Req.Response.get_private(resp, :client)}
-      {:error, error} -> {:error, error}
+      {:ok, %Req.Response{status: status} = resp} when status in 200..299 ->
+        {:ok, resp, Req.Response.get_private(resp, :client)}
+
+      {:ok, %Req.Response{} = resp} ->
+        {:error, resp}
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 
+  @doc """
+  A 200 decodes into `data_module`, a 204 returns `nil` data, and any other 2xx returns
+  `{:error, resp}`. A 200 whose body `data_module` rejects returns a `Nimrag.Error` with the
+  reason `{:invalid_response, error, body}`, `body` being the JSON object that failed. A 200
+  whose body is neither an object nor a list returns one with `{:unexpected_body, body}`. An
+  error from `get/2` passes through.
+
+  The `Nimrag.Error` is built here: `from_api_response/1` of a schema module returns the bare
+  `{:invalid_response, error, body}` tuple, so it stays usable on its own.
+  """
   @spec response_as_data({:ok, Req.Response.t(), Client.t()}, data_module :: atom()) ::
-          {:ok, any(), Client.t()} | {:error, Req.Response.t()}
+          {:ok, any(), Client.t()} | {:error, Req.Response.t() | Nimrag.Error.t()}
   @spec response_as_data({:error, any()}, data_module :: atom()) :: {:error, any()}
   def response_as_data({:ok, %Req.Response{status: 200, body: body}, client}, data_module) do
-    with {:ok, data} <- do_response_as_data(body, data_module) do
-      {:ok, data, client}
+    case do_response_as_data(body, data_module) do
+      {:ok, data} -> {:ok, data, client}
+      {:error, reason} -> {:error, %Nimrag.Error{reason: reason, client: client}}
     end
   end
 
+  def response_as_data({:ok, %Req.Response{status: 204}, client}, _data_module) do
+    {:ok, nil, client}
+  end
+
+  def response_as_data({:ok, %Req.Response{} = resp, _client}, _data_module), do: {:error, resp}
+
   def response_as_data({:error, error}, _data_module), do: {:error, error}
+
+  @doc """
+  Builds Req `params` from call options: `mapping` lists the accepted option keys with their
+  names in the API spec.
+
+  A `Date` becomes ISO8601 and a list becomes repeated keys (`sport=A&sport=B`). Raises
+  `ArgumentError` on a key missing from `mapping`. A `nil` value or an empty list omits the key.
+  """
+  @spec query(Keyword.t(), [{atom(), String.t()}]) :: [{String.t(), term()}]
+  def query(opts, mapping) do
+    Enum.flat_map(opts, fn {key, value} ->
+      name =
+        case List.keyfind(mapping, key, 0) do
+          {^key, name} -> name
+          nil -> raise ArgumentError, "unknown query option #{inspect(key)}"
+        end
+
+      value |> List.wrap() |> Enum.map(&{name, query_value(&1)})
+    end)
+  end
+
+  @doc """
+  Formats a value for a URL path segment.
+  """
+  @spec path_value(Date.t() | String.t() | integer()) :: String.t()
+  def path_value(%Date{} = date), do: Date.to_iso8601(date)
+  def path_value(value) when is_binary(value), do: value
+  def path_value(value) when is_integer(value), do: Integer.to_string(value)
+
+  defp query_value(%Date{} = date), do: Date.to_iso8601(date)
+  defp query_value(value), do: value
 
   defp do_response_as_data(body, data_module) when is_map(body) do
     data_module.from_api_response(body)
@@ -61,73 +139,64 @@ defmodule Nimrag.Api do
     first_error || {:ok, data}
   end
 
-  defp req(%Client{} = client, opts) do
-    if client.oauth2_token == nil do
-      Logger.warning(
-        "Setup OAuth2 Token first with Nimrag.Auth.login_sso/2 or NimRag.Client.attach_auth/2"
-      )
-    end
-
-    client.connectapi
-    |> Req.merge(opts)
-    |> Req.Request.put_private(:client, client)
-    |> Req.Request.append_request_steps(
-      req_nimrag_rate_limit: &rate_limit(&1),
-      req_nimrag_oauth: &connectapi_auth("connectapi." <> client.domain, &1)
-    )
-  end
-
-  defp connectapi_auth(host, %{url: %URI{scheme: "https", host: host, port: 443}} = req) do
-    client = Req.Request.get_private(req, :client)
-
-    case Auth.maybe_refresh_oauth2_token(client) do
-      {:ok, client} ->
-        req
-        |> Req.Request.put_header("Authorization", "Bearer #{client.oauth2_token.access_token}")
-        |> Req.Request.append_response_steps(
-          req_nimrag_attach_request_path: fn {req, resp} ->
-            %{path: path} = URI.parse(req.url)
-            {req, Req.Response.put_private(resp, :request_path, path)}
-          end,
-          req_nimrag_attach_client: fn {req, resp} ->
-            {req, Req.Response.put_private(resp, :client, client)}
-          end
-        )
-
-      {:error, reason} ->
-        {Req.Request.halt(req, RuntimeError.exception("oauth2 token refresh error")),
-         {:oauth2_token_refresh_error, reason}}
-    end
-  end
-
-  defp connectapi_auth(_, req) do
-    {Req.Request.halt(req, RuntimeError.exception("invalid request host")), :invalid_request_host}
+  defp do_response_as_data(body, _data_module) do
+    {:error, {:unexpected_body, body}}
   end
 
   defp rate_limit(req) do
-    %Client{
-      oauth1_token: %OAuth1Token{oauth_token: oauth_token},
-      rate_limit: rate_limit,
-      domain: domain
-    } = Req.Request.get_private(req, :client)
+    client = Req.Request.get_private(req, :client)
 
-    case rate_limit do
-      [scale_ms: scale_ms, limit: limit] ->
-        case Hammer.check_rate(hammer_backend(), "#{domain}:#{oauth_token}", scale_ms, limit) do
-          {:allow, _count} ->
-            req
-
-          {:deny, limit} ->
-            {Req.Request.halt(req, RuntimeError.exception("rate limit")), {:rate_limit, limit}}
-        end
-
+    case client.rate_limit do
       false ->
         req
+
+      rate_limit ->
+        key = "#{host(client)}:#{Client.fingerprint(client)}"
+        scale_ms = Keyword.fetch!(rate_limit, :scale_ms)
+
+        case Nimrag.RateLimit.hit(key, scale_ms, Keyword.fetch!(rate_limit, :limit)) do
+          {:allow, _count} -> req
+          {:deny, retry_after_ms} -> halt(req, {:rate_limited, retry_after_ms})
+        end
     end
   end
 
-  defp hammer_backend do
-    # single is a default
-    Application.get_env(:nimrag, :hammer, backend: :single)[:backend]
+  # Req re-runs the request steps on a retry with the request as the last run left it, so the
+  # refreshed client and the `:token_ensured` flag go back into the request's private: a retry
+  # reuses that token even when it has under an hour left, which `Auth.ensure_token/1` would
+  # exchange again.
+  defp bearer(req) do
+    client = Req.Request.get_private(req, :client)
+
+    with :ok <- check_host(req.url, host(client)),
+         {:ok, client} <- ensure_token_once(req, client) do
+      req
+      |> Req.Request.put_private(:client, client)
+      |> Req.Request.put_private(:token_ensured, true)
+      |> Req.Request.put_header("authorization", "Bearer #{client.token.access_token}")
+    else
+      :invalid_host -> halt(req, {:invalid_host, req.url.host})
+      {:error, reason} -> halt(req, {:token, reason})
+    end
   end
+
+  defp ensure_token_once(req, client) do
+    if Req.Request.get_private(req, :token_ensured, false),
+      do: {:ok, client},
+      else: Auth.ensure_token(client)
+  end
+
+  defp halt(req, reason) do
+    error = %Nimrag.Error{reason: reason, client: Req.Request.get_private(req, :client)}
+    Req.Request.halt(req, error)
+  end
+
+  defp check_host(%URI{scheme: "https", host: host, port: 443}, host), do: :ok
+  defp check_host(_url, _host), do: :invalid_host
+
+  defp attach_client({req, resp}) do
+    {req, Req.Response.put_private(resp, :client, Req.Request.get_private(req, :client))}
+  end
+
+  defp host(%Client{req: req}), do: URI.parse(req.options.base_url).host
 end

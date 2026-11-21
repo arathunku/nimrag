@@ -30,6 +30,10 @@ jobs:
 
       - name: Check for unused deps
         run: mix deps.unlock --check-unused
+      - name: Check generated code is up to date
+        run: mix nimrag.gen personal --check
+        # The codegen task is compiled in dev, the env this job runs in.
+        if: always()
       - name: Check code formatting
         run: mix format --check-formatted
         # Check formatting even if there were unused deps so that

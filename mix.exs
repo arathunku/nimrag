@@ -24,16 +24,10 @@ defmodule Nimrag.MixProject do
       """,
       aliases: aliases(),
       test_coverage: [tool: ExCoveralls],
-      preferred_cli_env: [
-        check: :test,
-        coveralls: :test,
-        "coveralls.detail": :test,
-        "coveralls.html": :test
-      ],
       dialyzer: [
         ignore_warnings: ".dialyzer_ignore.exs",
         plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
-        plt_add_apps: [:hammer],
+        plt_add_apps: [:mix],
         flags: [:error_handling, :unknown],
         # Error out when an ignore rule is no longer useful so we can remove it
         list_unused_filters: true
@@ -41,42 +35,40 @@ defmodule Nimrag.MixProject do
     ]
   end
 
-  def application do
-    if Application.get_env(:hammer, :backend) in [[], nil] do
-      Application.put_env(
-        :hammer,
-        :backend,
-        {Hammer.Backend.ETS,
-         [
-           expiry_ms: 60_000 * 60 * 2,
-           cleanup_interval_ms: 60_000 * 2
-         ]}
-      )
-    end
-
+  def cli do
     [
-      # mod: {Nimrag.Application, []},
+      preferred_envs: [
+        check: :test,
+        coveralls: :test,
+        "coveralls.detail": :test,
+        "coveralls.html": :test
+      ]
+    ]
+  end
+
+  def application do
+    [
+      mod: {Nimrag.Application, []},
       extra_applications: [:logger]
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "codegen", "test/support"]
+  defp elixirc_paths(:dev), do: ["lib", "codegen"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp deps do
     [
-      {:req, "~> 0.5.0"},
-      {:oauther, "~> 1.1"},
+      {:req, "~> 0.7"},
       {:jason, "~> 1.4"},
-      {:recase, "~> 0.7"},
-      {:schematic, "~> 0.3"},
-      {:hammer, "~> 6.2"},
-      {:plug, "~> 1.0", only: [:test]},
-      {:excoveralls, "~> 0.18.1", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.31", only: :dev, runtime: false},
+      {:schematic, "~> 0.5.2"},
+      {:hammer, "~> 7.6"},
+      {:plug, "~> 1.20", only: [:test]},
+      {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:styler, "~> 0.11", only: [:dev, :test], runtime: false}
+      {:styler, "~> 1.12", only: [:dev, :test], runtime: false}
     ]
   end
 
@@ -86,8 +78,8 @@ defmodule Nimrag.MixProject do
         "clean",
         "deps.unlock --check-unused",
         "compile --warnings-as-errors",
+        "nimrag.gen personal --check",
         "format --check-formatted",
-        "deps.unlock --check-unused",
         "test --warnings-as-errors",
         "dialyzer --format short",
         "credo"
@@ -101,6 +93,10 @@ defmodule Nimrag.MixProject do
       source_url: "https://github.com/arathunku/nimrag",
       extras: extras(),
       api_reference: false,
+      # codegen/ is not part of the package
+      filter_modules: fn module, _metadata ->
+        not String.starts_with?("#{module}", "Elixir.Mix.")
+      end,
       groups_for_extras: [
         {"Livebook examples", Path.wildcard("examples/*")}
       ],

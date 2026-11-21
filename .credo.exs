@@ -3,7 +3,7 @@
     %{
       name: "default",
       files: %{
-        included: ["lib/", "src/"],
+        included: ["lib/", "codegen/", "src/"],
         excluded: []
       },
       plugins: [],
@@ -12,6 +12,11 @@
       parse_timeout: 5000,
       color: true,
       checks: %{
+        extra: [
+          # The field count of a generated schema comes from the Garmin spec
+          {Credo.Check.Warning.StructFieldAmount,
+           files: %{excluded: ["lib/nimrag/personal/schemas/"]}}
+        ],
         disabled: [
           # Styler Rewrites
           #

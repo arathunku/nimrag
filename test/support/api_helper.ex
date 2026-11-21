@@ -1,63 +1,56 @@
 defmodule Nimrag.ApiHelper do
-  require Logger
+  @moduledoc false
 
-  def store_response_as_test_fixture({:ok, %Req.Response{} = resp, _}) do
-    request_path = Req.Response.get_private(resp, :request_path)
-    path = rel_fixture_path(request_path)
+  alias Nimrag.Personal.Client
+  alias Nimrag.Personal.Token
 
-    File.write!(path, Jason.encode!(resp.body, pretty: true))
-    Logger.debug(fn -> "Stored as test fixture: #{Path.relative_to(path, root())}" end)
+  @doc "Unsigned JWT whose payload carries `exp` (unix seconds)."
+  @spec jwt(integer()) :: String.t()
+  def jwt(exp) do
+    Enum.map_join([%{alg: "none"}, %{exp: exp}], ".", &segment/1) <> ".sig"
   end
 
-  def read_response_fixture(conn) do
-    path = rel_fixture_path(conn.request_path)
+  @doc "Token expiring `seconds` from now."
+  @spec token(integer()) :: Token.t()
+  def token(seconds) do
+    {:ok, token} = seconds |> exp_in() |> jwt() |> Token.from_jwt()
+    token
+  end
 
-    case File.read(path) do
-      {:ok, data} ->
-        Jason.decode!(data)
+  @doc "Unix seconds `seconds` from now."
+  @spec exp_in(integer()) :: integer()
+  def exp_in(seconds), do: System.os_time(:second) + seconds
 
-      {:error, reason} ->
-        raise """
-        Failed to read fixture: #{inspect(reason)}
+  @doc """
+  Client talking to the `Req.Test` stub `Nimrag.Api`, with no rate limit and a token valid for 2h.
+  """
+  @spec client(Keyword.t()) :: Client.t()
+  def client(opts \\ []) do
+    [
+      api_key: "test-api-key",
+      req_options: [plug: {Req.Test, Nimrag.Api}],
+      rate_limit: false,
+      token: token(2 * 3600)
+    ]
+    |> Keyword.merge(opts)
+    |> Client.new()
+  end
 
-        Fix it:
+  @fixtures_dir Path.expand("../fixtures/personal", __DIR__)
 
-        $ touch #{Path.relative_to(path, root())}
-        $ nvim #{Path.relative_to(path, root())}
+  @doc """
+  Real response of the operation `name`, decoded from `<name>.json` in `dir`, or `:none`.
+  """
+  @spec fixture(atom(), Path.t()) :: {:ok, term()} | :none
+  def fixture(name, dir \\ @fixtures_dir) do
+    file = Path.join(dir, "#{name}.json")
 
-        Then add Garmin's JSON response.
-
-        https://mitmproxy.org/ is an easy way to capture lots raw responses.
-        """
+    case File.read(file) do
+      {:ok, json} -> {:ok, Jason.decode!(json)}
+      {:error, :enoent} -> :none
+      {:error, reason} -> raise File.Error, reason: reason, action: "read", path: file
     end
   end
 
-  defp rel_fixture_path(request_path) do
-    filename = String.replace(request_path, "/", "__") <> ".json"
-    Path.join([root(), "test", "fixtures", "api", filename])
-  end
-
-  defp root() do
-    Path.join([__DIR__, "..", ".."])
-  end
-
-  @spec client :: Nimrag.Client.t() | no_return
-  def client do
-    Nimrag.Client.new(
-      req_options: [plug: {Req.Test, Nimrag.Api}],
-      rate_limit: false
-    )
-    |> Nimrag.Client.with_auth({
-      %Nimrag.OAuth1Token{},
-      %Nimrag.OAuth2Token{
-        scope: "WRITE",
-        jti: "uuid-1234-5678-9012-3456",
-        token_type: "Bearer",
-        refresh_token: "test-refresh-token",
-        access_token: "test-access-token",
-        expires_at: DateTime.utc_now() |> DateTime.add(1, :hour),
-        refresh_token_expires_at: DateTime.utc_now() |> DateTime.add(1, :hour)
-      }
-    })
-  end
+  defp segment(claims), do: claims |> Jason.encode!() |> Base.url_encode64(padding: false)
 end

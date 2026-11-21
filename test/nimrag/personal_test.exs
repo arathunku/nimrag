@@ -1,0 +1,180 @@
+defmodule Nimrag.PersonalTest do
+  @moduledoc """
+  Calls every operation of `operations.exs` on the generated `Nimrag.Personal` against a response
+  built from the spec, so it proves the decoders agree with the spec, not with Garmin.
+
+  To test against a real response, save its JSON body as `test/fixtures/personal/<name>.json`
+  (`<name>` is the function name, e.g. `daily_sleep.json`): it replaces the synthesized body.
+  An operation answering with a file (`download_activity`) has no fixture: its body is bytes,
+  not JSON.
+
+  The spec is read with `Nimrag.Codegen.load_spec/1`, so the operations see the same spec,
+  overrides included, the code was generated from.
+  """
+  use ExUnit.Case, async: true
+
+  import Nimrag.ApiHelper
+
+  alias Nimrag.Codegen
+  alias Nimrag.Codegen.Schema
+  alias Nimrag.Personal.Client
+  alias Nimrag.SpecSample
+
+  @target Codegen.targets()["personal"]
+  @spec_data Codegen.load_spec(@target)
+  @external_resource @target.spec
+  @external_resource @target.overrides
+  @external_resource @target.operations
+  @zip_bytes <<80, 75, 3, 4>>
+
+  {operations, _binding} = Code.eval_file(@target.operations)
+
+  for {{"get", path}, config} <- Enum.sort(operations) do
+    name = Keyword.fetch!(config, :name)
+    operation = @spec_data["paths"][path]["get"]
+    params = Map.new(Map.get(operation, "parameters", []), &{&1["name"], &1})
+
+    # [{param, value}] in the order of the positional arguments
+    args =
+      for arg <- config[:args] do
+        param = params[arg]
+
+        value =
+          case param["schema"] do
+            %{"type" => "integer"} -> 123
+            %{"format" => "date"} -> ~D[2026-01-02]
+            _ -> "string"
+          end
+
+        {param, value}
+      end
+
+    request_path =
+      Regex.replace(~r/\{([^}]+)\}/, path, fn _, arg ->
+        {_param, value} = Enum.find(args, fn {param, _} -> param["name"] == arg end)
+        to_string(value)
+      end)
+
+    query =
+      for {%{"in" => "query", "name" => n}, value} <- args, into: %{}, do: {n, to_string(value)}
+
+    values = Enum.map(args, &elem(&1, 1))
+
+    [{content_type, media}] = Map.to_list(operation["responses"]["200"]["content"])
+
+    expected =
+      case media["schema"] do
+        nil ->
+          :binary
+
+        %{"$ref" => ref} ->
+          {:one, Schema.module_name(@target.prefix, Schema.ref_name!(ref, @spec_data)),
+           media["schema"]}
+
+        %{"type" => "array", "items" => %{"$ref" => ref}} = schema ->
+          {:list, Schema.module_name(@target.prefix, Schema.ref_name!(ref, @spec_data)), schema}
+      end
+
+    synthesized =
+      case expected do
+        :binary -> @zip_bytes
+        {_, _, schema} -> SpecSample.body(@spec_data, schema)
+      end
+
+    test "#{name}" do
+      body =
+        body(unquote(name), unquote(Macro.escape(synthesized)), unquote(Macro.escape(expected)))
+
+      Req.Test.stub(Nimrag.Api, fn conn ->
+        assert conn.request_path == unquote(request_path)
+
+        assert Map.take(conn.query_params, unquote(Map.keys(query))) ==
+                 unquote(Macro.escape(query))
+
+        case unquote(Macro.escape(expected)) do
+          :binary ->
+            conn
+            |> Plug.Conn.put_resp_content_type(unquote(content_type))
+            |> Plug.Conn.send_resp(200, body)
+
+          _ ->
+            Req.Test.json(conn, body)
+        end
+      end)
+
+      result = apply(Nimrag.Personal, unquote(name), [client() | unquote(Macro.escape(values))])
+
+      assert_decoded(unquote(name), unquote(Macro.escape(expected)), result)
+    end
+  end
+
+  describe "the body of an operation" do
+    @describetag :tmp_dir
+
+    test "is the fixture when there is one", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "daily_sleep.json"), ~s({"real": true}))
+
+      assert body(:daily_sleep, %{"synthesized" => true}, {:one, nil, nil}, &fixture(&1, dir)) ==
+               %{"real" => true}
+    end
+
+    test "is the synthesized one without a fixture", %{tmp_dir: dir} do
+      assert body(:daily_sleep, %{"synthesized" => true}, {:one, nil, nil}, &fixture(&1, dir)) ==
+               %{"synthesized" => true}
+    end
+
+    test "is never a fixture for a binary operation", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "download_activity.json"), ~s({"real": true}))
+
+      assert body(:download_activity, @zip_bytes, :binary, &fixture(&1, dir)) == @zip_bytes
+    end
+  end
+
+  test "daily_hrv has no data on a 204" do
+    Req.Test.stub(Nimrag.Api, &Plug.Conn.send_resp(&1, 204, ""))
+
+    assert {:ok, nil, %Client{}} = Nimrag.Personal.daily_hrv(client(), ~D[2026-01-02])
+  end
+
+  defp body(name, synthesized, expected, lookup \\ &fixture/1)
+  defp body(_name, synthesized, :binary, _lookup), do: synthesized
+
+  defp body(name, synthesized, _expected, lookup) do
+    case lookup.(name) do
+      {:ok, real} -> real
+      :none -> synthesized
+    end
+  end
+
+  defp assert_decoded(_name, :binary, result) do
+    assert {:ok, @zip_bytes, %Client{}} = result
+  end
+
+  defp assert_decoded(name, {kind, module, _schema}, result) do
+    case result do
+      {:ok, data, %Client{}} ->
+        assert_shape(kind, module, data)
+
+      {:error, %Nimrag.Error{reason: {:invalid_response, error, body}}} ->
+        flunk(rejected(name, module, error, body))
+
+      other ->
+        flunk("#{name} returned #{inspect(other, limit: :infinity)}")
+    end
+  end
+
+  defp assert_shape(:one, module, data), do: assert(%{__struct__: ^module} = data)
+
+  defp assert_shape(:list, module, data) do
+    assert [_ | _] = data
+    assert Enum.all?(data, &match?(%{__struct__: ^module}, &1))
+  end
+
+  defp rejected(name, module, error, body) do
+    """
+    #{name}: #{inspect(module)} rejected its response.
+    error: #{inspect(error, limit: :infinity)}
+    body: #{inspect(body, limit: :infinity)}
+    """
+  end
+end

@@ -7,153 +7,156 @@
 
 <!-- @moduledoc -->
 
-Use Garmin API from Elixir. Fetch activities, steps, and more!
+Use Garmin's [Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api)
+from Elixir. Fetch activities, sleep, steps, HRV and more.
 
-Nimrag is Garmin in reverse, because we have to reverse engineer the API and auth. ¯\_(ツ)_/¯
+Every endpoint and schema in Garmin's
+[Personal API spec](https://developer.garmin.com/gc-developer-program/personal/swagger-docs/)
+is covered. The client and its structs are generated from that spec.
 
 ## Installation
 
-The package can be installed by adding Nimrag to your list of dependencies in `mix.exs`:
+Add Nimrag to your dependencies in `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:nimrag, "~> 0.1.0"}
+    {:nimrag, "~> 0.2.0"}
   ]
 end
 ```
 
-If you'd like to use it from Livebook, take a look at [this example](./examples/basic.livemd) or watch demo:
-
-https://github.com/arathunku/nimrag/assets/749393/7246f688-4820-4276-96de-5d8ed7b2fd16
+To use it from Livebook, see [this example](./examples/basic.livemd).
 
 ## Usage
 
-### Initial auth
+### API key
 
-Garmin doesn't have any official public API for individuals, only businesses.
-It means we're required to use username, password and (optionally) MFA code to obtain
-OAuth tokens. OAuth1 token is valid for up to a year and it's used to generate
-OAuth2 token that expires quickly, OAuth2 token is used for making the API calls.
-After OAuth1 token expires, we need to repeat the authentication process.
+Create a Personal API key in
+[Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken). Nimrag exchanges
+the key for a short-lived bearer token. When less than an hour of the token remains, Nimrag
+refreshes it before the next request.
 
-Please see `Nimrag.Auth` docs for more details about authentication,
-and see `Nimrag.Credentials` on how to avoid providing plaintext credentials directly in code.
+`Nimrag.Personal.Credentials.api_key/1` finds the key in one of these places, in order:
 
-```elixir
-# If you're using it for the first time, we need to get OAuth Tokens first.
-credentials = Nimrag.Credentials.new("username", "password")
-# you may get prompted for MFA token on stdin
-{:ok, client} = Nimrag.Auth.login_sso()
+1. The `GARMIN_PERSONAL_API_KEY` environment variable.
+2. The file `~/.config/garmin/connect-personal-api-key`.
 
-# OPTIONAL: If you'd like to store OAuth tokens in ~/.config/nimrag and not log in every time
-:ok = Nimrag.Credentials.write_fs_oauth1_token(client)
-:ok = Nimrag.Credentials.write_fs_oauth2_token(client)
-```
-
-### General
-
-Use functions from `Nimrag` to fetch data from Garmin's API.
+Garmin's own [Python client](https://github.com/garmin/connect-personal-api-python) reads the
+same places, so one setup works for both. Restrict the key file with `chmod 600`. Nimrag logs a
+warning when group or other users can read it.
 
 ```elixir
-# Restore previously cached in ~/.nimrag OAuth tokens
-client = Nimrag.Client.new() |> Nimrag.Client.with_auth(Nimrag.Credentials.read_oauth_tokens!())
-
-# Fetch your profile
-{:ok, %Nimrag.Api.Profile{} = profile, client} = Nimrag.profile(client)
-
-# Fetch your latest activity
-{:ok, %Nimrag.Api.ActivityList{} = activity, client} = Nimrag.last_activity(client)
-
-# Fetch your latest activity details
-{:ok, %Nimrag.Api.ActivityDetails{} = activity, client} = Nimrag.activity_details(client, activity.activity_id)
-
-# Call at the end of the session to cache new OAuth2 token
-:ok = Nimrag.Credentials.write_fs_oauth2_token(client)
+{:ok, api_key} = Nimrag.Personal.Credentials.api_key()
+client = Nimrag.Personal.Client.new(api_key: api_key)
 ```
 
-### Fallback to raw responses
+### Fetching data
 
-`Nimrag` module has also functions with `_req` suffix. They return `{:ok, Req.Response{}, client}` and
-do not process nor validate returned body. Other functions may return, if applicable,
-structs with known fields.
-
-This is very important split between response and transformation. Garmin's API may change
-at any time but it should still be possible to fallback to raw response if needed, so that
-any user of the library didn't have to wait for a fix.
-
-API calls return `{:ok, data, client}` or `{:error, error}`. On success, client is there
-so that it could be chained with always up to date OAuth2 token that will get
-automatically updated when it's near expiration.
-
-There's at this moment no extensive coverage of API endpoints, feel free to submit
-PR with new structs and endpoints, see [Contributing](#contributing).
-
-### Rate limit
-
-By default, Nimrag uses [Hammer](https://github.com/ExHammer/hammer) for rate limiting requests.
-If you are already using `Hammer`, you can configure backend key via config.
+Every endpoint is a function in `Nimrag.Personal`. A call returns `{:ok, data, client}` or
+`{:error, reason}`. Keep using the returned client: it carries the refreshed bearer token.
 
 ```elixir
-config :nimrag, hammer: [backend: :custom]
+{:ok, sleep, client} = Nimrag.Personal.daily_sleep(client, ~D[2026-11-20])
+sleep.sleep_time_seconds
+
+{:ok, steps, client} = Nimrag.Personal.daily_steps(client, ~D[2026-11-01], ~D[2026-11-20])
+Enum.map(steps, &{&1.calendar_date, &1.total_steps})
+
+{:ok, [activity | _], client} = Nimrag.Personal.search_activities(client, limit: 1)
+{:ok, zip, client} = Nimrag.Personal.download_activity(client, activity.activity_id)
 ```
 
-By default, Hammer's ETS based backend will be started.
+Positional arguments are the path parameters and the query parameters an endpoint needs.
+Pass any other query parameter as an option, for example
+`Nimrag.Personal.search_activities(client, start: 0, limit: 20, activity_type: "running")`.
+An unknown option raises `ArgumentError`.
 
-> #### API note {: .warning}
-> Nimrag is not using public Garmin's API so please be good citizens and don't hammer their servers.
+When Garmin has no data for the requested day, the response has status 204 and the typed
+function returns `{:ok, nil, client}`. An error is one of three shapes:
 
-See `Nimrag.Client.new/1` for more details about changing the api limits.
+- `{:error, %Req.Response{}}` for any other non-200 response.
+- `{:error, %Nimrag.Error{reason: reason, client: client}}` for a failure in nimrag, with a
+  `reason` of `{:rate_limited, retry_after_ms}`, `{:invalid_host, host}`,
+  `{:token, reason}` (a 401 or 403 in it typically means a wrong or revoked API key),
+  `{:invalid_response, error, body}` or `{:unexpected_body, body}`.
+- `{:error, exception}` for a transport error, for example `Req.TransportError`.
 
-## Contributing
+After an error, the client with any token exchanged during the call is in the `client` field of
+a `Nimrag.Error` and in `response.private.client` of a `Req.Response`.
 
-Please do! Garmin has a lot of endpoints, some are useful, some are less useful and
-responses contain a lot of fields!
+### Caching the bearer token
 
-You can discover new endpoints by setting up [mitmproxy](https://mitmproxy.org/) and capturing
-traffic from mobile app or website. You can also take a look at
-[python-garminconnect](https://github.com/cyberjunky/python-garminconnect/blob/master/garminconnect/__init__.py).
+To skip the token exchange on the next run, write the token to disk and read it back later:
 
-For local setup, the project has minimal dependencies and is easy to install
+```elixir
+:ok = Nimrag.Personal.Credentials.write_token(client)
 
-```sh
-# fork and clone the repo
-$ mix deps.get
-# ensure everything works!
-$ mix check
-# do your changes
-$ mix check
-# submit PR!
-# THANK YOU!
+client = Nimrag.Personal.Client.new(api_key: api_key)
+{:ok, token} = Nimrag.Personal.Credentials.read_token(client)
+client = Nimrag.Personal.Client.put_token(client, token)
 ```
 
-### How to add new API endpoints, fields
+The cache lives in `~/.config/nimrag/personal_api_token.json` (or in `personal_api_token.json`
+inside the `NIMRAG_CONFIG_PATH` directory when that env var is set) and is created with mode 0600.
+It is tied to the API key and the Garmin domain, so a token issued for a different key is
+rejected.
 
-1. Add new function in `Nimrag` module, one with `_req` suffix and one without.
-  Functions with `_req` should returns direct `Nimrag.Api` result.
-1. Call `_req` function in `test` env and save its response as fixture.
+### Raw responses
 
-    Example for `Nimrag.profile/1`:
-
-    ```elixir
-    $ MIX_ENV=test iex -S mix
-    client = Nimrag.Client.new() |> Nimrag.Client.with_auth(Nimrag.Credentials.read_oauth_tokens!())
-    client |> Nimrag.profile_req() |> Nimrag.ApiHelper.store_response_as_test_fixture()
-    ```
-
-1. Add tests for new function in [`test/nimrag_test.exs`]
-1. Define new [`Schematic`](https://github.com/mhanberg/schematic) schema in `Nimrag.Api`,
-  and ensure all tests pass.
-
+Each function has a `_req` twin, for example `Nimrag.Personal.daily_sleep_req/3`. It returns
+`{:ok, %Req.Response{}, client}` without decoding the body. If Garmin changes a response in a
+way the generated structs don't handle yet, you can still read the raw body while waiting for a
+fix.
 
 ### Data structure
 
-- Any method returning API's data returns it as a struct, with known fields.
-- When Garmin removes any of the fields, they'll be removed here too.
-- Garmin API is consistenly inconsistent where it comes to timestamps - sometimes they're formatted,
-sometimes they're unix timestamp, even for the fields on the same name. Nimrag changes all datetimes
-without timezone into NaiveDateTime "as is", and all "GMT" timestamps by Garmin are DateTime with Etc/UTC
-timezone. All fields with NaiveDateTime/DateTime end with `_at`
+- Every response struct lives in `Nimrag.Personal.Schemas`, under the name the spec gives it,
+  for example `Nimrag.Personal.Schemas.DailySleepDTO`.
+- Field names are the spec's camelCase keys in snake_case.
+- Every field can be `nil`. Keys Garmin adds later are ignored, not rejected.
+- `date` fields decode to `Date`, `date-time` fields to a UTC `DateTime` (ISO8601 with or
+  without an offset, or epoch milliseconds), and `time` fields to `Time`.
+
+### Rate limit
+
+Nimrag rate limits requests per API key, 60 requests every 30 seconds by default. It runs
+its own limiter, built on [Hammer](https://github.com/ExHammer/hammer), so there's nothing to
+set up. To change or disable the limit:
+
+```elixir
+Nimrag.Personal.Client.new(api_key: api_key, rate_limit: [scale_ms: 60_000, limit: 30])
+Nimrag.Personal.Client.new(api_key: api_key, rate_limit: false)
+```
+
+## Contributing
+
+```sh
+$ mix deps.get
+$ mix check
+```
+
+### Updating to a new Garmin spec
+
+`Nimrag.Personal` and `Nimrag.Personal.Schemas` are generated. Don't edit them by hand.
+
+```sh
+# 1. Download the latest spec into priv/specs/personal/openapi.json
+$ mix nimrag.spec.fetch personal
+# 2. Regenerate lib/nimrag/personal.ex and lib/nimrag/personal/schemas/
+$ mix nimrag.gen personal
+# 3. Read the diff, run the tests, commit
+$ mix check
+```
+
+The generator fails when the spec has an endpoint that has no function name yet. Add the
+name to `priv/specs/personal/operations.exs` and generate again. When Garmin's spec
+contradicts itself, record the fix in `priv/specs/personal/overrides.exs` and explain it in
+a comment there. `mix check` and CI run `mix nimrag.gen personal --check`, which fails when
+the generated files are out of date.
+
+The generator lives in `codegen/`. It is compiled only in the dev and test environments and
+is not part of the Hex package.
 
 ## License
 

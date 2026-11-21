@@ -2,68 +2,51 @@
 
 ```elixir
 Mix.install([
-  {:nimrag, path: "/data"},
-  {:kino, "~> 0.12"},
-  {:kino_vega_lite, "~> 0.1.10"},
-  {:explorer, "~> 0.8.0"},
-  # humanized format for durations from activities!
-  {:timex, "~> 3.7.11"}
+  # dev
+  # {:nimrag, path: "/data"},
+  {:nimrag, "~> 0.2.0"},
+  {:kino, "~> 0.19"},
+  {:kino_vega_lite, "~> 0.1.13"}
 ])
 ```
 
-## Section
+## API key
 
 To learn more about Nimrag, check the [documentation](https://hexdocs.pm/nimrag).
 
-This notebook assumes ready to-go OAuth tokens are saved in the filesystem.
+This notebook reads your Personal API key from the `GARMIN_PERSONAL_API_KEY` environment variable or from `~/.config/garmin/connect-personal-api-key`. In Livebook you can add it as the `LB_GARMIN_PERSONAL_API_KEY` secret.
 
 ```elixir
-client =
-  Nimrag.Client.new()
-  |> Nimrag.Client.with_auth(Nimrag.Credentials.read_oauth_tokens!())
+api_key =
+  case Nimrag.Personal.Credentials.api_key() do
+    {:ok, key} -> key
+    {:error, :not_found} -> System.fetch_env!("LB_GARMIN_PERSONAL_API_KEY")
+  end
 
-{:ok, %Nimrag.Api.Profile{} = profile, client} = Nimrag.profile(client)
-:ok = Nimrag.Credentials.write_fs_oauth2_token(client)
-
-username = "arathunku"
+client = Nimrag.Personal.Client.new(api_key: api_key)
 Kino.nothing()
 ```
 
 ## Daily sleep
 
 ```elixir
-prev_number_of_days = 14
+end_date = Date.utc_today()
+start_date = Date.add(end_date, -14)
 
-sleep_data =
-  prev_number_of_days..0
-  |> Enum.map(fn day_shift ->
-    date = Date.utc_today() |> Date.add(-1 * day_shift)
-
-    {:ok, %Nimrag.Api.SleepDaily{} = sleep_daily, _client} =
-      Nimrag.sleep_daily(
-        client,
-        username,
-        date
-      )
-
-    sleep_daily
-  end)
+{:ok, sleep_data, client} = Nimrag.Personal.daily_sleep_summaries(client, start_date, end_date)
 ```
 
 ```elixir
 sleep_stats =
   sleep_data
+  |> Enum.filter(& &1.sleep_time_seconds)
   |> Enum.map(
     &%{
-      date: &1.sleep.calendar_date,
-      duration_hours: &1.sleep.sleep_time_seconds / 3600,
-      duration:
-        &1.sleep.sleep_time_seconds
-        |> Timex.Duration.from_seconds()
-        |> Timex.format_duration(:humanized)
+      date: &1.calendar_date,
+      duration_hours: &1.sleep_time_seconds / 3600,
+      duration: "#{div(&1.sleep_time_seconds, 3600)}h #{rem(div(&1.sleep_time_seconds, 60), 60)}m"
     }
   )
-  |> Explorer.DataFrame.new()
 
 VegaLite.new(title: "Sleep duration", width: 720, height: 400)
 |> VegaLite.data_from_values(sleep_stats, only: ["date", "duration_hours", "duration"])

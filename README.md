@@ -117,6 +117,8 @@ fix.
 - Every field can be `nil`. Keys Garmin adds later are ignored, not rejected.
 - `date` fields decode to `Date`, `date-time` fields to a UTC `DateTime` (ISO8601 with or
   without an offset, or epoch milliseconds), and `time` fields to `Time`.
+- `date-time` fields whose key ends in `Local` (such as `sleepStartTimestampLocal`) are the
+  user's wall-clock time without a zone, so they decode to a `NaiveDateTime`.
 
 ### Rate limit
 

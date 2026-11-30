@@ -88,7 +88,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
           rem_sleep_seconds: nil | integer(),
           sleep_alignment: nil | SleepAlignmentDto.t(),
           sleep_end_timestamp_gmt: nil | DateTime.t(),
-          sleep_end_timestamp_local: nil | DateTime.t(),
+          sleep_end_timestamp_local: nil | NaiveDateTime.t(),
           sleep_from_device: nil | boolean(),
           sleep_need: nil | SleepNeedDTO.t(),
           sleep_quality_type_pk: nil | String.t(),
@@ -98,7 +98,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
           sleep_score_personalized_insight: nil | String.t(),
           sleep_scores: nil | %{optional(String.t()) => SleepScoreItem.t()},
           sleep_start_timestamp_gmt: nil | DateTime.t(),
-          sleep_start_timestamp_local: nil | DateTime.t(),
+          sleep_start_timestamp_local: nil | NaiveDateTime.t(),
           sleep_time_seconds: nil | integer(),
           sleep_version: nil | integer(),
           sleep_window_confirmation_type: nil | String.t(),
@@ -194,7 +194,8 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
       optional({"remSleepSeconds", :rem_sleep_seconds}) => nullable(int()),
       optional({"sleepAlignment", :sleep_alignment}) => nullable(SleepAlignmentDto.schematic()),
       optional({"sleepEndTimestampGMT", :sleep_end_timestamp_gmt}) => nullable(datetime()),
-      optional({"sleepEndTimestampLocal", :sleep_end_timestamp_local}) => nullable(datetime()),
+      optional({"sleepEndTimestampLocal", :sleep_end_timestamp_local}) =>
+        nullable(naive_datetime()),
       optional({"sleepFromDevice", :sleep_from_device}) => nullable(bool()),
       optional({"sleepNeed", :sleep_need}) => nullable(SleepNeedDTO.schematic()),
       optional({"sleepQualityTypePK", :sleep_quality_type_pk}) => nullable(str()),
@@ -206,7 +207,8 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
       optional({"sleepScores", :sleep_scores}) =>
         nullable(map(keys: str(), values: SleepScoreItem.schematic())),
       optional({"sleepStartTimestampGMT", :sleep_start_timestamp_gmt}) => nullable(datetime()),
-      optional({"sleepStartTimestampLocal", :sleep_start_timestamp_local}) => nullable(datetime()),
+      optional({"sleepStartTimestampLocal", :sleep_start_timestamp_local}) =>
+        nullable(naive_datetime()),
       optional({"sleepTimeSeconds", :sleep_time_seconds}) => nullable(int()),
       optional({"sleepVersion", :sleep_version}) => nullable(int()),
       optional({"sleepWindowConfirmationType", :sleep_window_confirmation_type}) =>

@@ -7,6 +7,9 @@ defmodule Nimrag.Codegen.Schema do
   # (Schematic only reads the keys of its blueprint). A list item or map value is nullable only
   # when the spec says `"nullable": true`.
   #
+  # A date-time field whose key ends in `Local` is a zoneless wall-clock time and is read as a
+  # `NaiveDateTime`; any other date-time is a UTC `DateTime`.
+  #
   # A schema of a scalar type (string, integer, number, boolean) renders a module with no struct,
   # holding only the schematic of the scalar, so the fields referencing it decode it.
 
@@ -27,7 +30,7 @@ defmodule Nimrag.Codegen.Schema do
   @schema_name ~r/\A[A-Z][A-Za-z0-9]*\z/
   @scalar_types ["string", "integer", "number", "boolean"]
   # modules named in the generated typespecs
-  @reserved_aliases ["Date", "DateTime", "Schematic", "String", "Time"]
+  @reserved_aliases ["Date", "DateTime", "NaiveDateTime", "Schematic", "String", "Time"]
 
   @doc "The module `prefix` gives the generated schema `name`."
   @spec module_name(module(), String.t()) :: module()
@@ -150,7 +153,7 @@ defmodule Nimrag.Codegen.Schema do
   defp schemas(spec), do: get_in(spec, ["components", "schemas"]) || %{}
 
   defp field({key, node}, spec) do
-    {schematic, typespec, refs} = resolve(node, spec)
+    {schematic, typespec, refs} = resolve_field(key, node, spec)
 
     %{
       key: key,
@@ -161,6 +164,16 @@ defmodule Nimrag.Codegen.Schema do
       doc: field_doc(node)
     }
   end
+
+  # Garmin's `*Local` date-time fields are the user's wall-clock time without a zone, so reading
+  # them as UTC would shift them. The key says so; the spec's format does not.
+  defp resolve_field(key, %{"type" => "string", "format" => "date-time"} = node, spec) do
+    if String.ends_with?(key, "Local"),
+      do: {"naive_datetime()", "NaiveDateTime.t()", []},
+      else: resolve(node, spec)
+  end
+
+  defp resolve_field(_key, node, spec), do: resolve(node, spec)
 
   # The module body names these by bare name, so an alias of the same name would capture them.
   defp ensure_no_shadowing!(schema_name, refs) do

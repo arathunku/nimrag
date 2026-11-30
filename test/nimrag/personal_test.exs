@@ -182,6 +182,28 @@ defmodule Nimrag.PersonalTest do
     end
   end
 
+  describe "Local date-times, the user's wall-clock time" do
+    test "daily_sleep decodes epoch milliseconds to the wall-clock time, GMT ones stay UTC" do
+      stub_json(%{
+        "sleepStartTimestampLocal" => 1_712_010_600_000,
+        "sleepStartTimestampGMT" => 1_712_010_600_000
+      })
+
+      assert {:ok, sleep, %Client{}} = Nimrag.Personal.daily_sleep(client(), ~D[2026-01-02])
+      assert sleep.sleep_start_timestamp_local == ~N[2024-04-01 22:30:00.000]
+      assert sleep.sleep_start_timestamp_gmt == ~U[2024-04-01 22:30:00.000Z]
+    end
+
+    test "daily_body_battery decodes a zoneless string to the wall-clock time" do
+      stub_json([%{"startTimestampLocal" => "2026-01-02T23:10:00.0"}])
+
+      assert {:ok, [report], %Client{}} =
+               Nimrag.Personal.daily_body_battery(client(), ~D[2026-01-02], ~D[2026-01-03])
+
+      assert report.start_timestamp_local == ~N[2026-01-02 23:10:00.0]
+    end
+  end
+
   defp body(name, synthesized, expected, lookup \\ &fixture/1)
   defp body(_name, synthesized, :binary, _lookup), do: synthesized
 

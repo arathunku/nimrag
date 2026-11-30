@@ -18,7 +18,7 @@ defmodule Nimrag.Personal.Schemas.UserDailyHydrationDTO do
           activity_intake_in_ml: nil | number(),
           calendar_date: nil | Date.t(),
           goal_in_ml: nil | number(),
-          last_entry_timestamp_local: nil | DateTime.t(),
+          last_entry_timestamp_local: nil | NaiveDateTime.t(),
           sweat_loss_in_ml: nil | number(),
           user_id: nil | integer(),
           value_in_ml: nil | number()
@@ -41,7 +41,8 @@ defmodule Nimrag.Personal.Schemas.UserDailyHydrationDTO do
       optional({"activityIntakeInML", :activity_intake_in_ml}) => nullable(number()),
       optional({"calendarDate", :calendar_date}) => nullable(date()),
       optional({"goalInML", :goal_in_ml}) => nullable(number()),
-      optional({"lastEntryTimestampLocal", :last_entry_timestamp_local}) => nullable(datetime()),
+      optional({"lastEntryTimestampLocal", :last_entry_timestamp_local}) =>
+        nullable(naive_datetime()),
       optional({"sweatLossInML", :sweat_loss_in_ml}) => nullable(number()),
       optional({"userId", :user_id}) => nullable(int()),
       optional({"valueInML", :value_in_ml}) => nullable(number())

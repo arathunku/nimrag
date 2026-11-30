@@ -14,9 +14,9 @@ defmodule Nimrag.Personal.Schemas.WellnessChronologyV2DTO do
   """
   @type t() :: %__MODULE__{
           end_timestamp_gmt: nil | DateTime.t(),
-          end_timestamp_local: nil | DateTime.t(),
+          end_timestamp_local: nil | NaiveDateTime.t(),
           start_timestamp_gmt: nil | DateTime.t(),
-          start_timestamp_local: nil | DateTime.t(),
+          start_timestamp_local: nil | NaiveDateTime.t(),
           total_duration_in_millis: nil | integer()
         }
 
@@ -33,9 +33,9 @@ defmodule Nimrag.Personal.Schemas.WellnessChronologyV2DTO do
   def schematic do
     schema(__MODULE__, %{
       optional({"endTimestampGmt", :end_timestamp_gmt}) => nullable(datetime()),
-      optional({"endTimestampLocal", :end_timestamp_local}) => nullable(datetime()),
+      optional({"endTimestampLocal", :end_timestamp_local}) => nullable(naive_datetime()),
       optional({"startTimestampGmt", :start_timestamp_gmt}) => nullable(datetime()),
-      optional({"startTimestampLocal", :start_timestamp_local}) => nullable(datetime()),
+      optional({"startTimestampLocal", :start_timestamp_local}) => nullable(naive_datetime()),
       optional({"totalDurationInMillis", :total_duration_in_millis}) => nullable(int())
     })
   end

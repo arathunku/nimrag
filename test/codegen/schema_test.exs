@@ -17,6 +17,10 @@ defmodule Nimrag.Codegen.SchemaTest do
             "aString" => %{"type" => "string", "description" => "Plain text."},
             "aDate" => %{"type" => "string", "format" => "date"},
             "aDateTime" => %{"type" => "string", "format" => "date-time"},
+            "startTimeLocal" => %{"type" => "string", "format" => "date-time"},
+            "localizedAt" => %{"type" => "string", "format" => "date-time"},
+            "startTimelocal" => %{"type" => "string", "format" => "date-time"},
+            "aLocalThing" => %{"type" => "string", "format" => "date-time"},
             "aTime" => %{"type" => "string", "format" => "time"},
             "aUuid" => %{"type" => "string", "format" => "uuid"},
             "anEnum" => %{
@@ -125,6 +129,37 @@ defmodule Nimrag.Codegen.SchemaTest do
       assert e.a_number == 1.5
       assert e.a_bool == true
       assert e.max_hr == 181
+    end
+
+    test "decodes a date-time key ending in Local to the wall-clock NaiveDateTime", ctx do
+      assert {:ok, e} =
+               decode(ctx.prefix, "Everything", %{
+                 "aDateTime" => "2024-04-01T23:10:00.0",
+                 "startTimeLocal" => "2024-04-01T23:10:00.0",
+                 "localizedAt" => "2024-04-01T23:10:00.0",
+                 "startTimelocal" => "2024-04-01T23:10:00.0",
+                 "aLocalThing" => 1_711_926_600_000
+               })
+
+      assert e.a_date_time == ~U[2024-04-01 23:10:00.0Z]
+      assert e.start_time_local == ~N[2024-04-01 23:10:00.0]
+      assert %DateTime{} = e.localized_at
+      assert %DateTime{} = e.start_timelocal
+      assert %DateTime{} = e.a_local_thing
+
+      assert {:ok, e} = decode(ctx.prefix, "Everything", %{"startTimeLocal" => 1_712_010_600_000})
+      assert e.start_time_local == ~N[2024-04-01 22:30:00.000]
+    end
+
+    test "renders NaiveDateTime only for a date-time key ending in Local" do
+      source = render(@spec_map, "Everything", Nimrag.Personal)
+
+      assert source =~ "start_time_local: nil | NaiveDateTime.t()"
+      assert source =~ "nullable(naive_datetime())"
+      assert source =~ "localized_at: nil | DateTime.t()"
+      assert source =~ "start_timelocal: nil | DateTime.t()"
+      assert source =~ "a_local_thing: nil | DateTime.t()"
+      assert source =~ "a_date_time: nil | DateTime.t()"
     end
 
     test "decodes a nested ref, an allOf ref and a list of refs", %{prefix: prefix} do
@@ -358,7 +393,7 @@ defmodule Nimrag.Codegen.SchemaTest do
     end
 
     test "raises when a referenced schema's name would shadow a module the output uses" do
-      for name <- ["Date", "DateTime", "Time", "String", "Schematic"] do
+      for name <- ["Date", "DateTime", "NaiveDateTime", "Time", "String", "Schematic"] do
         spec = spec_with_ref(name)
 
         assert_raise ArgumentError, ~r/#{name}/, fn ->

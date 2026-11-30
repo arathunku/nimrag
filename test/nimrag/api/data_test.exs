@@ -75,6 +75,36 @@ defmodule Nimrag.Api.DataTest do
     end
   end
 
+  describe "naive_datetime/0" do
+    test "parses ISO8601 without an offset as the wall-clock time" do
+      assert {:ok, ~N[2024-04-01 23:10:00.0]} = unify(naive_datetime(), "2024-04-01T23:10:00.0")
+      assert {:ok, ~N[2024-04-01 23:10:00]} = unify(naive_datetime(), "2024-04-01T23:10:00")
+    end
+
+    test "keeps the wall-clock time as written when there is an offset" do
+      assert {:ok, ~N[2024-04-01 23:10:00.5]} =
+               unify(naive_datetime(), "2024-04-01T23:10:00.5+05:00")
+
+      assert {:ok, ~N[2024-04-01 23:10:00]} = unify(naive_datetime(), "2024-04-01T23:10:00Z")
+    end
+
+    test "parses integer epoch milliseconds as the wall-clock time" do
+      assert {:ok, ~N[2024-04-01 12:00:00.000]} = unify(naive_datetime(), 1_711_972_800_000)
+    end
+
+    test "rejects garbage strings" do
+      assert {:error, _} = unify(naive_datetime(), "yesterday-ish")
+    end
+
+    test "rejects floats" do
+      assert {:error, _} = unify(naive_datetime(), 1.5)
+    end
+
+    test "dumps a NaiveDateTime as ISO8601" do
+      assert {:ok, "2024-04-01T12:00:00"} = dump(naive_datetime(), ~N[2024-04-01 12:00:00])
+    end
+  end
+
   describe "time/0" do
     test "parses HH:MM" do
       assert {:ok, ~T[06:30:00]} = unify(time(), "06:30")

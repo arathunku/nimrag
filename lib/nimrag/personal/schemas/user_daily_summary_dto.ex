@@ -156,7 +156,7 @@ defmodule Nimrag.Personal.Schemas.UserDailySummaryDto do
           latest_respiration_value: nil | number(),
           latest_spo2: nil | integer(),
           latest_spo2_reading_time_gmt: nil | DateTime.t(),
-          latest_spo2_reading_time_local: nil | DateTime.t(),
+          latest_spo2_reading_time_local: nil | NaiveDateTime.t(),
           low_stress_duration: nil | integer(),
           low_stress_percentage: nil | number(),
           lowest_respiration_value: nil | number(),
@@ -199,9 +199,9 @@ defmodule Nimrag.Personal.Schemas.UserDailySummaryDto do
           wellness_description: nil | String.t(),
           wellness_distance_meters: nil | integer(),
           wellness_end_time_gmt: nil | DateTime.t(),
-          wellness_end_time_local: nil | DateTime.t(),
+          wellness_end_time_local: nil | NaiveDateTime.t(),
           wellness_start_time_gmt: nil | DateTime.t(),
-          wellness_start_time_local: nil | DateTime.t()
+          wellness_start_time_local: nil | NaiveDateTime.t()
         }
 
   defstruct [
@@ -366,7 +366,7 @@ defmodule Nimrag.Personal.Schemas.UserDailySummaryDto do
       optional({"latestSpo2ReadingTimeGmt", :latest_spo2_reading_time_gmt}) =>
         nullable(datetime()),
       optional({"latestSpo2ReadingTimeLocal", :latest_spo2_reading_time_local}) =>
-        nullable(datetime()),
+        nullable(naive_datetime()),
       optional({"lowStressDuration", :low_stress_duration}) => nullable(int()),
       optional({"lowStressPercentage", :low_stress_percentage}) => nullable(number()),
       optional({"lowestRespirationValue", :lowest_respiration_value}) => nullable(number()),
@@ -410,9 +410,10 @@ defmodule Nimrag.Personal.Schemas.UserDailySummaryDto do
       optional({"wellnessDescription", :wellness_description}) => nullable(str()),
       optional({"wellnessDistanceMeters", :wellness_distance_meters}) => nullable(int()),
       optional({"wellnessEndTimeGmt", :wellness_end_time_gmt}) => nullable(datetime()),
-      optional({"wellnessEndTimeLocal", :wellness_end_time_local}) => nullable(datetime()),
+      optional({"wellnessEndTimeLocal", :wellness_end_time_local}) => nullable(naive_datetime()),
       optional({"wellnessStartTimeGmt", :wellness_start_time_gmt}) => nullable(datetime()),
-      optional({"wellnessStartTimeLocal", :wellness_start_time_local}) => nullable(datetime())
+      optional({"wellnessStartTimeLocal", :wellness_start_time_local}) =>
+        nullable(naive_datetime())
     })
   end
 end

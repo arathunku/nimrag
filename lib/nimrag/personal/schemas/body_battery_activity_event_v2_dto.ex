@@ -26,7 +26,7 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryActivityEventV2DTO do
           device_id: nil | integer(),
           duration_in_millis: nil | integer(),
           event_start_time_gmt: nil | DateTime.t(),
-          event_start_time_local: nil | DateTime.t(),
+          event_start_time_local: nil | NaiveDateTime.t(),
           event_type: nil | String.t(),
           feedback_type: nil | String.t(),
           short_feedback: nil | String.t()
@@ -57,7 +57,7 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryActivityEventV2DTO do
       optional({"deviceId", :device_id}) => nullable(int()),
       optional({"durationInMillis", :duration_in_millis}) => nullable(int()),
       optional({"eventStartTimeGmt", :event_start_time_gmt}) => nullable(datetime()),
-      optional({"eventStartTimeLocal", :event_start_time_local}) => nullable(datetime()),
+      optional({"eventStartTimeLocal", :event_start_time_local}) => nullable(naive_datetime()),
       optional({"eventType", :event_type}) => nullable(str()),
       optional({"feedbackType", :feedback_type}) => nullable(str()),
       optional({"shortFeedback", :short_feedback}) => nullable(str())

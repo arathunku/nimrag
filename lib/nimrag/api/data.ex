@@ -90,6 +90,29 @@ defmodule Nimrag.Api.Data do
   end
 
   @doc """
+  A wall-clock time without a zone, decoded to a `NaiveDateTime`. Accepts ISO8601 with or without
+  a fraction (an offset is not applied, the time is kept as written) or integer epoch
+  milliseconds that encode the wall-clock time as if it were UTC.
+  """
+  @spec naive_datetime() :: Schematic.t()
+  def naive_datetime do
+    raw(
+      fn
+        i, :to -> match?({:ok, _}, parse_naive_datetime(i))
+        i, :from -> match?(%NaiveDateTime{}, i)
+      end,
+      transform: fn
+        i, :to ->
+          {:ok, dt} = parse_naive_datetime(i)
+          dt
+
+        i, :from ->
+          NaiveDateTime.to_iso8601(i)
+      end
+    )
+  end
+
+  @doc """
   `"HH:MM"` or `"HH:MM:SS"`, decoded to a `Time`.
   """
   @spec time() :: Schematic.t()
@@ -140,6 +163,13 @@ defmodule Nimrag.Api.Data do
   end
 
   defp parse_datetime(_), do: :error
+
+  defp parse_naive_datetime(i) when is_integer(i) do
+    with {:ok, dt} <- DateTime.from_unix(i, :millisecond), do: {:ok, DateTime.to_naive(dt)}
+  end
+
+  defp parse_naive_datetime(i) when is_binary(i), do: NaiveDateTime.from_iso8601(i)
+  defp parse_naive_datetime(_), do: :error
 
   defp parse_time(i) when is_binary(i) do
     if String.match?(i, ~r/^\d{2}:\d{2}$/),

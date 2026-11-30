@@ -17,7 +17,7 @@ defmodule Nimrag.Personal.Schemas.PulseOxV2DTO do
           avg_altitude_in_meters: nil | number(),
           avg_value: nil | integer(),
           latest_timestamp_gmt: nil | DateTime.t(),
-          latest_timestamp_local: nil | DateTime.t(),
+          latest_timestamp_local: nil | NaiveDateTime.t(),
           latest_value: nil | integer(),
           min_value: nil | integer()
         }
@@ -38,7 +38,7 @@ defmodule Nimrag.Personal.Schemas.PulseOxV2DTO do
       optional({"avgAltitudeInMeters", :avg_altitude_in_meters}) => nullable(number()),
       optional({"avgValue", :avg_value}) => nullable(int()),
       optional({"latestTimestampGmt", :latest_timestamp_gmt}) => nullable(datetime()),
-      optional({"latestTimestampLocal", :latest_timestamp_local}) => nullable(datetime()),
+      optional({"latestTimestampLocal", :latest_timestamp_local}) => nullable(naive_datetime()),
       optional({"latestValue", :latest_value}) => nullable(int()),
       optional({"minValue", :min_value}) => nullable(int())
     })

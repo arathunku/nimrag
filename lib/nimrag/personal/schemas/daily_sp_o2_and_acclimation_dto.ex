@@ -51,16 +51,16 @@ defmodule Nimrag.Personal.Schemas.DailySpO2AndAcclimationDTO do
           latest_sp_o2_timestamp_gmt: nil | String.t(),
           latest_sp_o2_timestamp_local: nil | String.t(),
           lowest_sp_o2: nil | integer(),
-          monitoring_environment_values: nil | [[term()]],
+          monitoring_environment_values: nil | [[nil | number()]],
           monitoring_environment_values_descriptor_list:
             nil | [MonitoringEnvironmentValueDescriptorDTO.t()],
           sleep_end_timestamp_gmt: nil | String.t(),
           sleep_end_timestamp_local: nil | String.t(),
           sleep_start_timestamp_gmt: nil | String.t(),
           sleep_start_timestamp_local: nil | String.t(),
-          sp_o2_hourly_averages: nil | [[term()]],
+          sp_o2_hourly_averages: nil | [[nil | number()]],
           sp_o2_hourly_averages_descriptor_list: nil | [SPO2AcclimationValueDescriptorDTO.t()],
-          sp_o2_single_values: nil | [[term()]],
+          sp_o2_single_values: nil | [[nil | number()]],
           sp_o2_single_values_descriptor_list: nil | [SPO2ValueDescriptorDTO.t()],
           start_timestamp_gmt: nil | String.t(),
           start_timestamp_local: nil | String.t(),
@@ -118,7 +118,7 @@ defmodule Nimrag.Personal.Schemas.DailySpO2AndAcclimationDTO do
       optional({"latestSpO2TimestampLocal", :latest_sp_o2_timestamp_local}) => nullable(str()),
       optional({"lowestSpO2", :lowest_sp_o2}) => nullable(int()),
       optional({"monitoringEnvironmentValues", :monitoring_environment_values}) =>
-        nullable(list(list(any()))),
+        nullable(list(list(nullable(number())))),
       optional(
         {"monitoringEnvironmentValuesDescriptorList",
          :monitoring_environment_values_descriptor_list}
@@ -127,10 +127,12 @@ defmodule Nimrag.Personal.Schemas.DailySpO2AndAcclimationDTO do
       optional({"sleepEndTimestampLocal", :sleep_end_timestamp_local}) => nullable(str()),
       optional({"sleepStartTimestampGMT", :sleep_start_timestamp_gmt}) => nullable(str()),
       optional({"sleepStartTimestampLocal", :sleep_start_timestamp_local}) => nullable(str()),
-      optional({"spO2HourlyAverages", :sp_o2_hourly_averages}) => nullable(list(list(any()))),
+      optional({"spO2HourlyAverages", :sp_o2_hourly_averages}) =>
+        nullable(list(list(nullable(number())))),
       optional({"spO2HourlyAveragesDescriptorList", :sp_o2_hourly_averages_descriptor_list}) =>
         nullable(list(SPO2AcclimationValueDescriptorDTO.schematic())),
-      optional({"spO2SingleValues", :sp_o2_single_values}) => nullable(list(list(any()))),
+      optional({"spO2SingleValues", :sp_o2_single_values}) =>
+        nullable(list(list(nullable(number())))),
       optional({"spO2SingleValuesDescriptorList", :sp_o2_single_values_descriptor_list}) =>
         nullable(list(SPO2ValueDescriptorDTO.schematic())),
       optional({"startTimestampGMT", :start_timestamp_gmt}) => nullable(str()),

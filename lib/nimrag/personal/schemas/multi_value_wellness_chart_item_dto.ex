@@ -11,7 +11,7 @@ defmodule Nimrag.Personal.Schemas.MultiValueWellnessChartItemDTO do
   """
   @type t() :: %__MODULE__{
           calendar_date: nil | Date.t(),
-          values: nil | %{optional(String.t()) => number()}
+          values: nil | %{optional(String.t()) => nil | number()}
         }
 
   defstruct [:calendar_date, :values]
@@ -21,7 +21,7 @@ defmodule Nimrag.Personal.Schemas.MultiValueWellnessChartItemDTO do
   def schematic do
     schema(__MODULE__, %{
       optional({"calendarDate", :calendar_date}) => nullable(date()),
-      optional({"values", :values}) => nullable(map(keys: str(), values: number()))
+      optional({"values", :values}) => nullable(map(keys: str(), values: nullable(number())))
     })
   end
 end

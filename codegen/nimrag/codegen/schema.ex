@@ -4,7 +4,8 @@ defmodule Nimrag.Codegen.Schema do
   # Renders the source of a Schematic struct module for one schema of an OpenAPI 3 spec.
   #
   # Every field is optional and nullable, and keys the spec does not list are ignored
-  # (Schematic only reads the keys of its blueprint).
+  # (Schematic only reads the keys of its blueprint). A list item or map value is nullable only
+  # when the spec says `"nullable": true`.
   #
   # A schema of a scalar type (string, integer, number, boolean) renders a module with no struct,
   # holding only the schematic of the scalar, so the fields referencing it decode it.
@@ -255,13 +256,13 @@ defmodule Nimrag.Codegen.Schema do
   defp resolve(%{"allOf" => [%{"$ref" => ref}]}, spec), do: ref!(ref, spec)
 
   defp resolve(%{"type" => "array"} = node, spec) do
-    {schematic, typespec, refs} = resolve(Map.get(node, "items", %{}), spec)
+    {schematic, typespec, refs} = resolve_member(Map.get(node, "items", %{}), spec)
     {"list(#{schematic})", "[#{typespec}]", refs}
   end
 
   defp resolve(%{"type" => "object", "additionalProperties" => additional}, spec) do
     {schematic, typespec, refs} =
-      if is_map(additional), do: resolve(additional, spec), else: {"any()", "term()", []}
+      if is_map(additional), do: resolve_member(additional, spec), else: {"any()", "term()", []}
 
     {"map(keys: str(), values: #{schematic})", "%{optional(String.t()) => #{typespec}}", refs}
   end
@@ -277,6 +278,15 @@ defmodule Nimrag.Codegen.Schema do
   defp resolve(%{"type" => "number"}, _), do: {"number()", "number()", []}
   defp resolve(%{"type" => "boolean"}, _), do: {"bool()", "boolean()", []}
   defp resolve(_, _), do: {"any()", "term()", []}
+
+  # A list item or map value honours `"nullable": true`. A field doesn't need to: every field
+  # is already nullable, so `field/2` calls resolve/2 directly.
+  defp resolve_member(%{"nullable" => true} = node, spec) do
+    {schematic, typespec, refs} = resolve(node, spec)
+    {"nullable(#{schematic})", "nil | #{typespec}", refs}
+  end
+
+  defp resolve_member(node, spec), do: resolve(node, spec)
 
   defp ref!(ref, spec) do
     name = ref_name!(ref, spec)

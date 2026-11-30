@@ -44,5 +44,87 @@
   # The example of the schema is not JSON (`"value",5000` has a comma where a colon belongs).
   # The object the properties describe is the real shape, so the bad example is dropped and
   # the shape is built from the properties.
-  {["components", "schemas", "MovementV2DTO", "example"], :delete}
+  {["components", "schemas", "MovementV2DTO", "example"], :delete},
+
+  # The spec says every value of the map is a number. Checked live: dailyStress sends `null` for
+  # some values, which failed the whole response. `nullable` is OpenAPI 3.0's own keyword.
+  {[
+     "components",
+     "schemas",
+     "MultiValueWellnessChartItemDTO",
+     "properties",
+     "values",
+     "additionalProperties"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # The inner arrays are rows of `[timestamp, reading, ...]`, but the spec types their items as
+  # `{"type": "object"}`. Checked live: they are ints and floats, and some are `null`. `number`
+  # accepts both. Only the inner `items` is replaced, the
+  # descriptions stay.
+  #
+  # Checked live (ints and nulls): DailyHeartRateDTO.heartRateValues.
+  {[
+     "components",
+     "schemas",
+     "DailyHeartRateDTO",
+     "properties",
+     "heartRateValues",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # Checked live (ints, floats and nulls): spO2HourlyAverages.
+  {[
+     "components",
+     "schemas",
+     "DailySpO2AndAcclimationDTO",
+     "properties",
+     "spO2HourlyAverages",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # Checked live (ints and floats): monitoringEnvironmentValues.
+  {[
+     "components",
+     "schemas",
+     "DailySpO2AndAcclimationDTO",
+     "properties",
+     "monitoringEnvironmentValues",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # Checked live (ints): bodyBatteryValuesArray.
+  {[
+     "components",
+     "schemas",
+     "BodyBatteryDailyReportDTO",
+     "properties",
+     "bodyBatteryValuesArray",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # Not seen populated live: assumed to be the same row format as the arrays above. The
+  # description of spO2SingleValues says each inner array is a row described by a descriptor
+  # list; that of abnormalHRValuesArray only says these are raw readings, so it is a guess.
+  {[
+     "components",
+     "schemas",
+     "DailyHeartRateDTO",
+     "properties",
+     "abnormalHRValuesArray",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+  {[
+     "components",
+     "schemas",
+     "DailySpO2AndAcclimationDTO",
+     "properties",
+     "spO2SingleValues",
+     "items",
+     "items"
+   ], {:replace, %{"type" => "number", "nullable" => true}}}
 ]

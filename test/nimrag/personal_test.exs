@@ -136,6 +136,52 @@ defmodule Nimrag.PersonalTest do
     assert {:ok, nil, %Client{}} = Nimrag.Personal.daily_hrv(client(), ~D[2026-01-02])
   end
 
+  describe "responses with the nulls Garmin sends" do
+    defp stub_json(body), do: Req.Test.stub(Nimrag.Api, &Req.Test.json(&1, body))
+
+    test "daily_stress decodes null values of the values map" do
+      stub_json([%{"values" => %{"overallStressLevel" => 40, "highStress" => nil}}])
+
+      assert {:ok, [item], %Client{}} =
+               Nimrag.Personal.daily_stress(client(), ~D[2026-01-02], ~D[2026-01-03])
+
+      assert item.values == %{"overallStressLevel" => 40, "highStress" => nil}
+    end
+
+    test "daily_heart_rate decodes null and number items of its rows" do
+      stub_json(%{
+        "heartRateValues" => [[1_700_000_000_000, 61], [1_700_000_060_000, nil]],
+        "abnormalHRValuesArray" => [[1_700_000_000_000, nil]]
+      })
+
+      assert {:ok, data, %Client{}} = Nimrag.Personal.daily_heart_rate(client(), ~D[2026-01-02])
+      assert data.heart_rate_values == [[1_700_000_000_000, 61], [1_700_000_060_000, nil]]
+      assert data.abnormal_hr_values_array == [[1_700_000_000_000, nil]]
+    end
+
+    test "daily_spo2 decodes null, int and float items of its rows" do
+      stub_json(%{
+        "spO2HourlyAverages" => [[1_700_000_000_000, 95.5, nil]],
+        "monitoringEnvironmentValues" => [[1, 2.5]],
+        "spO2SingleValues" => [[1_700_000_000_000, nil]]
+      })
+
+      assert {:ok, data, %Client{}} = Nimrag.Personal.daily_spo2(client(), ~D[2026-01-02])
+      assert data.sp_o2_hourly_averages == [[1_700_000_000_000, 95.5, nil]]
+      assert data.monitoring_environment_values == [[1, 2.5]]
+      assert data.sp_o2_single_values == [[1_700_000_000_000, nil]]
+    end
+
+    test "daily_body_battery decodes number items of its rows" do
+      stub_json([%{"bodyBatteryValuesArray" => [[1_700_000_000_000, 80]]}])
+
+      assert {:ok, [report], %Client{}} =
+               Nimrag.Personal.daily_body_battery(client(), ~D[2026-01-02], ~D[2026-01-03])
+
+      assert report.body_battery_values_array == [[1_700_000_000_000, 80]]
+    end
+  end
+
   defp body(name, synthesized, expected, lookup \\ &fixture/1)
   defp body(_name, synthesized, :binary, _lookup), do: synthesized
 

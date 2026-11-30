@@ -271,6 +271,28 @@ defmodule Nimrag.CodegenTest do
 
       assert schemas["MovementV2DTO"]["type"] == "object"
       refute Map.has_key?(schemas["MovementV2DTO"], "example")
+
+      values = ["MultiValueWellnessChartItemDTO", "properties", "values", "additionalProperties"]
+      assert get_in(raw["components"]["schemas"], values) == %{"type" => "number"}
+      assert get_in(schemas, values) == %{"type" => "number", "nullable" => true}
+
+      rows = [
+        {"DailyHeartRateDTO", "heartRateValues"},
+        {"DailyHeartRateDTO", "abnormalHRValuesArray"},
+        {"DailySpO2AndAcclimationDTO", "spO2HourlyAverages"},
+        {"DailySpO2AndAcclimationDTO", "monitoringEnvironmentValues"},
+        {"DailySpO2AndAcclimationDTO", "spO2SingleValues"},
+        {"BodyBatteryDailyReportDTO", "bodyBatteryValuesArray"}
+      ]
+
+      for {schema, property} <- rows do
+        path = [schema, "properties", property, "items", "items"]
+        assert get_in(raw["components"]["schemas"], path) == %{"type" => "object"}
+        assert get_in(schemas, path) == %{"type" => "number", "nullable" => true}
+
+        description = [schema, "properties", property, "description"]
+        assert get_in(schemas, description) == get_in(raw["components"]["schemas"], description)
+      end
     end
 
     test "generates every schema and the module, deterministically", %{target: target} do

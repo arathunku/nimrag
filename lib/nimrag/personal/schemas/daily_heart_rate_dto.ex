@@ -27,13 +27,13 @@ defmodule Nimrag.Personal.Schemas.DailyHeartRateDTO do
   * `user_profile_pk`
   """
   @type t() :: %__MODULE__{
-          abnormal_hr_values_array: nil | [[term()]],
+          abnormal_hr_values_array: nil | [[nil | number()]],
           abnormal_hr_threshold_value: nil | integer(),
           calendar_date: nil | ConnectDate.t(),
           end_timestamp_gmt: nil | ConnectTimestamp.t(),
           end_timestamp_local: nil | ConnectTimestamp.t(),
           heart_rate_value_descriptors: nil | [HeartRateValueDescriptorDTO.t()],
-          heart_rate_values: nil | [[term()]],
+          heart_rate_values: nil | [[nil | number()]],
           last_seven_days_avg_resting_heart_rate: nil | integer(),
           low_abnormal_hr_threshold_value: nil | integer(),
           max_heart_rate: nil | integer(),
@@ -67,7 +67,7 @@ defmodule Nimrag.Personal.Schemas.DailyHeartRateDTO do
   def schematic do
     schema(__MODULE__, %{
       optional({"abnormalHRValuesArray", :abnormal_hr_values_array}) =>
-        nullable(list(list(any()))),
+        nullable(list(list(nullable(number())))),
       optional({"abnormalHrThresholdValue", :abnormal_hr_threshold_value}) => nullable(int()),
       optional({"calendarDate", :calendar_date}) => nullable(ConnectDate.schematic()),
       optional({"endTimestampGMT", :end_timestamp_gmt}) => nullable(ConnectTimestamp.schematic()),
@@ -75,7 +75,8 @@ defmodule Nimrag.Personal.Schemas.DailyHeartRateDTO do
         nullable(ConnectTimestamp.schematic()),
       optional({"heartRateValueDescriptors", :heart_rate_value_descriptors}) =>
         nullable(list(HeartRateValueDescriptorDTO.schematic())),
-      optional({"heartRateValues", :heart_rate_values}) => nullable(list(list(any()))),
+      optional({"heartRateValues", :heart_rate_values}) =>
+        nullable(list(list(nullable(number())))),
       optional({"lastSevenDaysAvgRestingHeartRate", :last_seven_days_avg_resting_heart_rate}) =>
         nullable(int()),
       optional({"lowAbnormalHrThresholdValue", :low_abnormal_hr_threshold_value}) =>

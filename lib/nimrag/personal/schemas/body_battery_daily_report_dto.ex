@@ -27,7 +27,7 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryDailyReportDTO do
           body_battery_activity_event: nil | [BodyBatteryActivityEventDTO.t()],
           body_battery_dynamic_feedback_event: nil | BodyBatteryDynamicFeedbackEventDTO.t(),
           body_battery_value_descriptor_dto_list: nil | [BodyBatteryValueDescriptorDTO.t()],
-          body_battery_values_array: nil | [[term()]],
+          body_battery_values_array: nil | [[nil | number()]],
           charged: nil | integer(),
           date: nil | Date.t(),
           drained: nil | integer(),
@@ -65,7 +65,7 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryDailyReportDTO do
       optional({"bodyBatteryValueDescriptorDTOList", :body_battery_value_descriptor_dto_list}) =>
         nullable(list(BodyBatteryValueDescriptorDTO.schematic())),
       optional({"bodyBatteryValuesArray", :body_battery_values_array}) =>
-        nullable(list(list(any()))),
+        nullable(list(list(nullable(number())))),
       optional({"charged", :charged}) => nullable(int()),
       optional({"date", :date}) => nullable(date()),
       optional({"drained", :drained}) => nullable(int()),

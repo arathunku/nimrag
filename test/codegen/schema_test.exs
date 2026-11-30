@@ -36,6 +36,15 @@ defmodule Nimrag.Codegen.SchemaTest do
             "aList" => %{"type" => "array", "items" => %{"$ref" => "#/components/schemas/Child"}},
             "aMap" => %{"type" => "object", "additionalProperties" => %{"type" => "integer"}},
             "anOpenMap" => %{"type" => "object", "additionalProperties" => true},
+            "aNullableList" => %{
+              "type" => "array",
+              "items" => %{"type" => "number", "nullable" => true}
+            },
+            "aNullableMap" => %{
+              "type" => "object",
+              "additionalProperties" => %{"type" => "number", "nullable" => true}
+            },
+            "aNullableField" => %{"type" => "integer", "nullable" => true},
             "anObject" => %{"type" => "object"},
             "anUnknown" => %{"type" => "wat"},
             "maxHR" => %{"type" => "integer"}
@@ -142,6 +151,26 @@ defmodule Nimrag.Codegen.SchemaTest do
 
       assert e.a_map == %{"a" => 1, "b" => 2}
       assert e.an_open_map == %{"x" => "anything", "y" => [1]}
+    end
+
+    test "decodes null items of a nullable list and null values of a nullable map", ctx do
+      assert {:ok, e} =
+               decode(ctx.prefix, "Everything", %{
+                 "aNullableList" => [1, nil, 2.5],
+                 "aNullableMap" => %{"a" => nil, "b" => 3}
+               })
+
+      assert e.a_nullable_list == [1, nil, 2.5]
+      assert e.a_nullable_map == %{"a" => nil, "b" => 3}
+    end
+
+    test "still rejects null items and values where the spec does not say nullable", ctx do
+      assert {:error, _} = decode(ctx.prefix, "Everything", %{"aList" => [nil]})
+      assert {:error, _} = decode(ctx.prefix, "Everything", %{"aMap" => %{"a" => nil}})
+    end
+
+    test "still rejects a non-number item of a nullable list", %{prefix: prefix} do
+      assert {:error, _} = decode(prefix, "Everything", %{"aNullableList" => ["x"]})
     end
 
     test "passes through objects without properties and unknown types", %{prefix: prefix} do
@@ -372,6 +401,41 @@ defmodule Nimrag.Codegen.SchemaTest do
       source = render(spec, "Child", Nimrag.Personal)
       assert doc_attribute(source, :typedoc) =~ "* `n` - Allowed values: `1`, `2`."
       assert source =~ "nullable(list(any()))"
+    end
+
+    test "renders nullable once for a nullable field, and inside a list and a map" do
+      source = render(@spec_map, "Everything", Nimrag.Personal)
+
+      assert source =~ "optional({\"aNullableField\", :a_nullable_field}) => nullable(int())"
+      assert source =~ "a_nullable_field: nil | integer()"
+      assert source =~ "=> nullable(list(nullable(number())))"
+      assert source =~ "a_nullable_list: nil | [nil | number()]"
+      assert source =~ "nullable(map(keys: str(), values: nullable(number())))"
+      assert source =~ "a_nullable_map: nil | %{optional(String.t()) => nil | number()}"
+      refute source =~ "nullable(nullable("
+      refute source =~ "nil | nil"
+    end
+
+    test "keeps the alias of a schema referenced by a nullable list item or map value" do
+      ref = %{"allOf" => [%{"$ref" => "#/components/schemas/Bare"}], "nullable" => true}
+
+      spec =
+        put_in(@spec_map, ["components", "schemas", "Child", "properties"], %{
+          "l" => %{"type" => "array", "items" => ref},
+          "m" => %{"type" => "object", "additionalProperties" => ref}
+        })
+
+      source = render(spec, "Child", Nimrag.Personal)
+      assert source =~ "alias Nimrag.Personal.Schemas.Bare"
+      assert source =~ "list(nullable(Bare.schematic()))"
+      assert source =~ "values: nullable(Bare.schematic())"
+
+      prefix = compile!(spec, ["Bare", "Child"])
+      bare = Schema.module_name(prefix, "Bare")
+
+      assert {:ok, child} = decode(prefix, "Child", %{"l" => [%{}, nil], "m" => %{"a" => nil}})
+      assert child.l == [struct!(bare), nil]
+      assert child.m == %{"a" => nil}
     end
 
     test "sorts and deduplicates the aliases of referenced schemas" do

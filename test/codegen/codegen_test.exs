@@ -213,6 +213,41 @@ defmodule Nimrag.CodegenTest do
       assert_raise ArgumentError, ~r/"example", "deeper"/, fn -> Codegen.load_spec(target) end
     end
 
+    test ":merge adds keys to the map at the path and keeps the existing ones", %{tmp_dir: dir} do
+      overrides = [{["components", "schemas", "Thing"], {:merge, %{"added" => 1, "more" => 2}}}]
+      target = dir |> target(paths(), %{}, @schemas) |> with_overrides(dir, overrides)
+
+      assert thing(Codegen.load_spec(target)) ==
+               Map.merge(@schemas["Thing"], %{"added" => 1, "more" => 2})
+    end
+
+    test ":merge raises naming the path and the key when the key exists", %{tmp_dir: dir} do
+      overrides = [{["components", "schemas", "Thing"], {:merge, %{"added" => 1, "type" => "x"}}}]
+      target = dir |> target(paths(), %{}, @schemas) |> with_overrides(dir, overrides)
+
+      assert_raise ArgumentError,
+                   ~r/override.*\["components", "schemas", "Thing"\].*already has the key "type"/s,
+                   fn -> Codegen.load_spec(target) end
+    end
+
+    test ":merge raises for a path the spec does not have", %{tmp_dir: dir} do
+      overrides = [{["components", "schemas", "Gone"], {:merge, %{"added" => 1}}}]
+      target = dir |> target(paths(), %{}, @schemas) |> with_overrides(dir, overrides)
+
+      assert_raise ArgumentError,
+                   ~r/override.*\["components", "schemas", "Gone"\].*no such path/s,
+                   fn -> Codegen.load_spec(target) end
+    end
+
+    test ":merge raises when the value at the path is not a map", %{tmp_dir: dir} do
+      overrides = [{["components", "schemas", "Thing", "example"], {:merge, %{"added" => 1}}}]
+      target = dir |> target(paths(), %{}, @schemas) |> with_overrides(dir, overrides)
+
+      assert_raise ArgumentError,
+                   ~r/override.*\["components", "schemas", "Thing", "example"\].*not a map/s,
+                   fn -> Codegen.load_spec(target) end
+    end
+
     test "generate/1 renders the overridden spec", %{tmp_dir: dir} do
       overrides = [{["components", "schemas", "Thing", "description"], {:replace, "Overridden"}}]
       operations = %{{"get", "/a/{day}"} => [name: :a, args: ["day"]]}
@@ -293,6 +328,74 @@ defmodule Nimrag.CodegenTest do
         description = [schema, "properties", property, "description"]
         assert get_in(schemas, description) == get_in(raw["components"]["schemas"], description)
       end
+    end
+
+    test "the personal overrides fix the types the spec contradicts", %{target: target} do
+      raw = target.spec |> File.read!() |> Jason.decode!()
+      loaded = Codegen.load_spec(target)
+      response = ["responses", "200", "content", "application/json", "schema"]
+      fitness_age = ["paths", "/fitnessage-service/fitnessage/v2/{calendarDate}", "get" | response]
+
+      assert %{"type" => "array", "items" => %{"$ref" => "#/components/schemas/FitnessAgeDTO"}} =
+               get_in(raw, fitness_age)
+
+      assert get_in(loaded, fitness_age) == %{"$ref" => "#/components/schemas/FitnessAgeDTO"}
+
+      goal = ["components", "schemas", "UserGoalDTO", "properties"]
+
+      assert get_in(raw, goal ++ ["updateDate", "allOf"]) == [
+               %{"$ref" => "#/components/schemas/ConnectDate"}
+             ]
+
+      assert get_in(loaded, goal ++ ["updateDate", "allOf"]) ==
+               get_in(loaded, goal ++ ["createDate", "allOf"])
+
+      assert get_in(loaded, goal ++ ["updateDate", "description"]) ==
+               get_in(raw, goal ++ ["updateDate", "description"])
+
+      calendar_date = ["components", "schemas", "DailySleepDTO", "properties", "calendarDate"]
+      refute Map.has_key?(get_in(raw, calendar_date), "format")
+      assert get_in(loaded, calendar_date) == Map.put(get_in(raw, calendar_date), "format", "date")
+    end
+
+    test "the personal overrides add the keys Garmin sends and the spec lacks", %{target: target} do
+      raw = target.spec |> File.read!() |> Jason.decode!()
+      loaded = Codegen.load_spec(target)
+
+      merged = %{
+        "DailySleepDTO" => %{"retro" => "boolean"},
+        "UserInfoDto" => %{"userPro" => "boolean"},
+        "HydrationV2DTO" => %{"consumedInMl" => "integer"},
+        "BodyBatteryActivityEventDTO" => %{
+          "activityId" => "integer",
+          "activityName" => "string",
+          "activityType" => "string",
+          "deviceId" => "integer",
+          "eventUpdateTimeGmt" => "string"
+        },
+        "VO2MaxDTO" => %{"sport" => "string", "subSport" => "string"},
+        "DateWeightDTO" => %{"samplePk" => "integer", "sourceType" => "string"}
+      }
+
+      for {schema, keys} <- merged, {key, type} <- keys do
+        properties = ["components", "schemas", schema, "properties"]
+        refute Map.has_key?(get_in(raw, properties), key)
+
+        assert %{"type" => ^type, "description" => "Not in Garmin's spec" <> _} =
+                 get_in(loaded, properties ++ [key])
+
+        assert Map.keys(get_in(raw, properties)) -- Map.keys(get_in(loaded, properties)) == []
+      end
+
+      event = [
+        "components",
+        "schemas",
+        "BodyBatteryActivityEventDTO",
+        "properties",
+        "eventUpdateTimeGmt"
+      ]
+
+      assert %{"format" => "date-time"} = get_in(loaded, event)
     end
 
     test "generates every schema and the module, deterministically", %{target: target} do

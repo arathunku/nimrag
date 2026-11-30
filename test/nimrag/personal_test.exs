@@ -18,6 +18,7 @@ defmodule Nimrag.PersonalTest do
   alias Nimrag.Codegen
   alias Nimrag.Codegen.Schema
   alias Nimrag.Personal.Client
+  alias Nimrag.Personal.Schemas.FitnessAgeDTO
   alias Nimrag.SpecSample
 
   @target Codegen.targets()["personal"]
@@ -179,6 +180,38 @@ defmodule Nimrag.PersonalTest do
                Nimrag.Personal.daily_body_battery(client(), ~D[2026-01-02], ~D[2026-01-03])
 
       assert report.body_battery_values_array == [[1_700_000_000_000, 80]]
+    end
+  end
+
+  describe "responses the spec describes wrongly or incompletely" do
+    test "fitness_age decodes the single object Garmin sends" do
+      stub_json(%{
+        "chronologicalAge" => 40,
+        "components" => %{},
+        "fitnessAge" => 35.5,
+        "lastUpdated" => "2026-01-02",
+        "previousFitnessAge" => 36.0
+      })
+
+      assert {:ok, %FitnessAgeDTO{chronological_age: 40, fitness_age: 35.5}, %Client{}} =
+               Nimrag.Personal.fitness_age(client(), ~D[2026-01-02])
+    end
+
+    test "daily_sleep decodes retro and the calendarDate to a Date" do
+      stub_json(%{"retro" => true, "calendarDate" => "2026-01-02"})
+
+      assert {:ok, sleep, %Client{}} = Nimrag.Personal.daily_sleep(client(), ~D[2026-01-02])
+      assert sleep.retro == true
+      assert sleep.calendar_date == ~D[2026-01-02]
+    end
+
+    test "effective_weight_goals keeps the datetime updateDate as the string" do
+      stub_json(%{"userGoals" => [%{"updateDate" => "2026-01-02T10:11:12.0"}]})
+
+      assert {:ok, %{user_goals: [goal]}, %Client{}} =
+               Nimrag.Personal.effective_weight_goals(client(), ~D[2026-01-01], ~D[2026-01-02])
+
+      assert goal.update_date == "2026-01-02T10:11:12.0"
     end
   end
 

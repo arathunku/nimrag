@@ -6,29 +6,44 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryActivityEventDTO do
   use Nimrag.Api.Data
 
   @typedoc ~S"""
+  * `activity_id` - Not in Garmin's spec; seen in live responses.
+  * `activity_name` - Not in Garmin's spec; seen in live responses.
+  * `activity_type` - Not in Garmin's spec; seen in live responses.
   * `body_battery_impact`
+  * `device_id` - Not in Garmin's spec; seen in live responses.
   * `duration_in_milliseconds`
   * `event_start_time_gmt` - Start time of the event, in UTC.
   * `event_type` - The type of Body Battery event - 'ACTIVITY', 'SLEEP', 'STRESS', 'RECOVERY', or 'NAP'.
+  * `event_update_time_gmt` - Not in Garmin's spec; seen in live responses.
   * `feedback_type` - Type of feedback/insight associated with this event.
   * `short_feedback`
   * `timezone_offset` - Timezone offset from UTC, in ms.
   """
   @type t() :: %__MODULE__{
+          activity_id: nil | integer(),
+          activity_name: nil | String.t(),
+          activity_type: nil | String.t(),
           body_battery_impact: nil | integer(),
+          device_id: nil | integer(),
           duration_in_milliseconds: nil | integer(),
           event_start_time_gmt: nil | DateTime.t(),
           event_type: nil | String.t(),
+          event_update_time_gmt: nil | DateTime.t(),
           feedback_type: nil | String.t(),
           short_feedback: nil | String.t(),
           timezone_offset: nil | integer()
         }
 
   defstruct [
+    :activity_id,
+    :activity_name,
+    :activity_type,
     :body_battery_impact,
+    :device_id,
     :duration_in_milliseconds,
     :event_start_time_gmt,
     :event_type,
+    :event_update_time_gmt,
     :feedback_type,
     :short_feedback,
     :timezone_offset
@@ -38,10 +53,15 @@ defmodule Nimrag.Personal.Schemas.BodyBatteryActivityEventDTO do
   @spec schematic() :: Schematic.t()
   def schematic do
     schema(__MODULE__, %{
+      optional({"activityId", :activity_id}) => nullable(int()),
+      optional({"activityName", :activity_name}) => nullable(str()),
+      optional({"activityType", :activity_type}) => nullable(str()),
       optional({"bodyBatteryImpact", :body_battery_impact}) => nullable(int()),
+      optional({"deviceId", :device_id}) => nullable(int()),
       optional({"durationInMilliseconds", :duration_in_milliseconds}) => nullable(int()),
       optional({"eventStartTimeGmt", :event_start_time_gmt}) => nullable(datetime()),
       optional({"eventType", :event_type}) => nullable(str()),
+      optional({"eventUpdateTimeGmt", :event_update_time_gmt}) => nullable(datetime()),
       optional({"feedbackType", :feedback_type}) => nullable(str()),
       optional({"shortFeedback", :short_feedback}) => nullable(str()),
       optional({"timezoneOffset", :timezone_offset}) => nullable(int())

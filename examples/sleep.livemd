@@ -42,7 +42,7 @@ sleep_stats =
   |> Enum.filter(& &1.sleep_time_seconds)
   |> Enum.map(
     &%{
-      date: &1.calendar_date,
+      date: Date.to_iso8601(&1.calendar_date),
       duration_hours: &1.sleep_time_seconds / 3600,
       duration: "#{div(&1.sleep_time_seconds, 3600)}h #{rem(div(&1.sleep_time_seconds, 60), 60)}m"
     }

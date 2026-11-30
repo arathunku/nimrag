@@ -11,6 +11,7 @@ defmodule Nimrag.Personal.Schemas.UserInfoDto do
   * `profile_image_url_large`
   * `profile_image_url_medium`
   * `profile_image_url_small`
+  * `user_pro` - Not in Garmin's spec; seen in live responses.
   * `user_profile_pk`
   """
   @type t() :: %__MODULE__{
@@ -19,6 +20,7 @@ defmodule Nimrag.Personal.Schemas.UserInfoDto do
           profile_image_url_large: nil | String.t(),
           profile_image_url_medium: nil | String.t(),
           profile_image_url_small: nil | String.t(),
+          user_pro: nil | boolean(),
           user_profile_pk: nil | integer()
         }
 
@@ -28,6 +30,7 @@ defmodule Nimrag.Personal.Schemas.UserInfoDto do
     :profile_image_url_large,
     :profile_image_url_medium,
     :profile_image_url_small,
+    :user_pro,
     :user_profile_pk
   ]
 
@@ -40,6 +43,7 @@ defmodule Nimrag.Personal.Schemas.UserInfoDto do
       optional({"profileImageUrlLarge", :profile_image_url_large}) => nullable(str()),
       optional({"profileImageUrlMedium", :profile_image_url_medium}) => nullable(str()),
       optional({"profileImageUrlSmall", :profile_image_url_small}) => nullable(str()),
+      optional({"userPro", :user_pro}) => nullable(bool()),
       optional({"userProfilePk", :user_profile_pk}) => nullable(int())
     })
   end

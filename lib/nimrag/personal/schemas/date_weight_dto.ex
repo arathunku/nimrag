@@ -15,6 +15,8 @@ defmodule Nimrag.Personal.Schemas.DateWeightDTO do
   * `metabolic_age` - Metabolic age measurement.
   * `muscle_mass` - Muscle mass measurement.
   * `physique_rating` - Physique rating.
+  * `sample_pk` - Not in Garmin's spec; seen in live responses.
+  * `source_type` - Not in Garmin's spec; seen in live responses.
   * `timestamp_gmt` - GMT timestamp of the weight measurement. DateFormat: epoch milliseconds
   * `visceral_fat` - Visceral fat measurement.
   * `weight` - Weight measurement in kilograms.
@@ -30,6 +32,8 @@ defmodule Nimrag.Personal.Schemas.DateWeightDTO do
           metabolic_age: nil | number(),
           muscle_mass: nil | integer(),
           physique_rating: nil | integer(),
+          sample_pk: nil | integer(),
+          source_type: nil | String.t(),
           timestamp_gmt: nil | number(),
           visceral_fat: nil | integer(),
           weight: nil | number(),
@@ -46,6 +50,8 @@ defmodule Nimrag.Personal.Schemas.DateWeightDTO do
     :metabolic_age,
     :muscle_mass,
     :physique_rating,
+    :sample_pk,
+    :source_type,
     :timestamp_gmt,
     :visceral_fat,
     :weight,
@@ -65,6 +71,8 @@ defmodule Nimrag.Personal.Schemas.DateWeightDTO do
       optional({"metabolicAge", :metabolic_age}) => nullable(number()),
       optional({"muscleMass", :muscle_mass}) => nullable(int()),
       optional({"physiqueRating", :physique_rating}) => nullable(int()),
+      optional({"samplePk", :sample_pk}) => nullable(int()),
+      optional({"sourceType", :source_type}) => nullable(str()),
       optional({"timestampGMT", :timestamp_gmt}) => nullable(number()),
       optional({"visceralFat", :visceral_fat}) => nullable(int()),
       optional({"weight", :weight}) => nullable(number()),

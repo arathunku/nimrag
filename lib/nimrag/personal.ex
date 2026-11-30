@@ -657,7 +657,7 @@ defmodule Nimrag.Personal do
   * `:full_history_scan` (boolean) - Whether to scan the full history to find the latest Fitness Age information. If false, only the last 28 days relative to the target calendar date will be considered.
   """
   @spec fitness_age(Client.t(), Date.t() | String.t(), keyword()) ::
-          {:ok, [FitnessAgeDTO.t()], Client.t()} | {:error, term()}
+          {:ok, FitnessAgeDTO.t(), Client.t()} | {:error, term()}
   def fitness_age(client, calendar_date, opts \\ []) do
     client |> fitness_age_req(calendar_date, opts) |> Api.response_as_data(FitnessAgeDTO)
   end

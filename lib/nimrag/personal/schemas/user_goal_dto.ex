@@ -26,7 +26,7 @@ defmodule Nimrag.Personal.Schemas.UserGoalDTO do
           goal_value: nil | number(),
           start_date: nil | ConnectDate.t(),
           tracking_period_type: nil | String.t(),
-          update_date: nil | ConnectDate.t(),
+          update_date: nil | ConnectTimestamp.t(),
           user_goal_category: nil | String.t(),
           user_goal_type: nil | String.t()
         }
@@ -53,7 +53,7 @@ defmodule Nimrag.Personal.Schemas.UserGoalDTO do
       optional({"goalValue", :goal_value}) => nullable(number()),
       optional({"startDate", :start_date}) => nullable(ConnectDate.schematic()),
       optional({"trackingPeriodType", :tracking_period_type}) => nullable(str()),
-      optional({"updateDate", :update_date}) => nullable(ConnectDate.schematic()),
+      optional({"updateDate", :update_date}) => nullable(ConnectTimestamp.schematic()),
       optional({"userGoalCategory", :user_goal_category}) => nullable(str()),
       optional({"userGoalType", :user_goal_type}) => nullable(str())
     })

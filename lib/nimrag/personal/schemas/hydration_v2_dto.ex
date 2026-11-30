@@ -7,22 +7,25 @@ defmodule Nimrag.Personal.Schemas.HydrationV2DTO do
 
   @typedoc ~S"""
   * `consumed_in_fractional_ml` - Actual water consumed for the day. Due to unique client requirements for converting and displaying hydration goals and values, this value is NOT rounded.
+  * `consumed_in_ml` - Not in Garmin's spec; seen in live responses.
   * `goal_in_fractional_ml` - User's daily hydration goal (this can change day-to-day). Due to unique client requirements for converting and displaying hydration goals and values, this value is NOT rounded.
   * `goal_in_ml` - User's daily hydration goal (this can change day-to-day).
   """
   @type t() :: %__MODULE__{
           consumed_in_fractional_ml: nil | number(),
+          consumed_in_ml: nil | integer(),
           goal_in_fractional_ml: nil | number(),
           goal_in_ml: nil | integer()
         }
 
-  defstruct [:consumed_in_fractional_ml, :goal_in_fractional_ml, :goal_in_ml]
+  defstruct [:consumed_in_fractional_ml, :consumed_in_ml, :goal_in_fractional_ml, :goal_in_ml]
 
   @doc false
   @spec schematic() :: Schematic.t()
   def schematic do
     schema(__MODULE__, %{
       optional({"consumedInFractionalMl", :consumed_in_fractional_ml}) => nullable(number()),
+      optional({"consumedInMl", :consumed_in_ml}) => nullable(int()),
       optional({"goalInFractionalMl", :goal_in_fractional_ml}) => nullable(number()),
       optional({"goalInMl", :goal_in_ml}) => nullable(int())
     })

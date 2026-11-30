@@ -20,8 +20,11 @@ defmodule Nimrag.Personal.WireShapesTest do
     assert dto.start_timestamp_gmt == "2024-04-05T20:00:00.0"
   end
 
-  test "UserGoalDTO takes a datetime string in updateDate" do
-    assert {:ok, dto} = UserGoalDTO.from_api_response(%{"updateDate" => "2026-11-20T10:00:00.0"})
-    assert dto.update_date == ~D[2026-11-20]
+  test "UserGoalDTO takes a datetime string in updateDate and keeps it, like createDate" do
+    body = %{"createDate" => "2026-11-19T10:00:00.0", "updateDate" => "2026-11-20T10:00:00.0"}
+
+    assert {:ok, dto} = UserGoalDTO.from_api_response(body)
+    assert dto.update_date == "2026-11-20T10:00:00.0"
+    assert dto.create_date == "2026-11-19T10:00:00.0"
   end
 end

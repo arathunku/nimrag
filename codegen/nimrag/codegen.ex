@@ -59,10 +59,15 @@ defmodule Nimrag.Codegen do
   The spec of the target: its JSON with the target's overrides applied in order.
 
   An overrides file evaluates to a list of `{path, change}`, `path` being the list of keys
-  leading into the spec and `change` either `{:replace, value}` or `:delete`. It is how a bug of
-  the upstream spec is fixed, so it survives fetching the spec again. Raises `ArgumentError` for
-  a path the spec does not have: that override is stale. A `{:replace, value}` of a path that
-  still exists is applied without notice, so it needs its own test that the bug is still there.
+  leading into the spec and `change` either `{:replace, value}`, `{:merge, map}` or `:delete`. It
+  is how a bug of the upstream spec is fixed, so it survives fetching the spec again. Raises
+  `ArgumentError` for a path the spec does not have: that override is stale. A
+  `{:replace, value}` of a path that still exists is applied without notice, so it needs its own
+  test that the bug is still there.
+
+  `{:merge, map}` adds the keys of `map` to the map at the path, for keys the spec leaves out.
+  It raises `ArgumentError` when the value at the path is not a map, or when it already has one
+  of the keys: Garmin declares that key now, so the override is stale and must be removed.
   """
   @spec load_spec(target()) :: map()
   def load_spec(target) do
@@ -85,8 +90,25 @@ defmodule Nimrag.Codegen do
 
     case change do
       {:replace, value} -> put_in(spec, path, value)
+      {:merge, addition} -> update_in(spec, path, &merge!(&1, addition, path))
       :delete -> spec |> pop_in(path) |> elem(1)
     end
+  end
+
+  defp merge!(%{} = map, addition, path) do
+    Enum.each(Map.keys(addition), fn key ->
+      if Map.has_key?(map, key) do
+        raise ArgumentError,
+              "override of #{inspect(path)}: the spec already has the key #{inspect(key)}, " <>
+                "so the merge is stale and must be removed"
+      end
+    end)
+
+    Map.merge(map, addition)
+  end
+
+  defp merge!(_value, _addition, path) do
+    raise ArgumentError, "override of #{inspect(path)}: the value is not a map, it can't be merged"
   end
 
   defp path?(_value, []), do: true

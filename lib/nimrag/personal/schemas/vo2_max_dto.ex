@@ -7,22 +7,28 @@ defmodule Nimrag.Personal.Schemas.VO2MaxDTO do
 
   @typedoc ~S"""
   * `calendar_date`
+  * `sport` - Not in Garmin's spec; seen in live responses.
+  * `sub_sport` - Not in Garmin's spec; seen in live responses.
   * `vo2_max_precise_value`
   * `vo2_max_value`
   """
   @type t() :: %__MODULE__{
           calendar_date: nil | String.t(),
+          sport: nil | String.t(),
+          sub_sport: nil | String.t(),
           vo2_max_precise_value: nil | number(),
           vo2_max_value: nil | number()
         }
 
-  defstruct [:calendar_date, :vo2_max_precise_value, :vo2_max_value]
+  defstruct [:calendar_date, :sport, :sub_sport, :vo2_max_precise_value, :vo2_max_value]
 
   @doc false
   @spec schematic() :: Schematic.t()
   def schematic do
     schema(__MODULE__, %{
       optional({"calendarDate", :calendar_date}) => nullable(str()),
+      optional({"sport", :sport}) => nullable(str()),
+      optional({"subSport", :sub_sport}) => nullable(str()),
       optional({"vo2MaxPreciseValue", :vo2_max_precise_value}) => nullable(number()),
       optional({"vo2MaxValue", :vo2_max_value}) => nullable(number())
     })

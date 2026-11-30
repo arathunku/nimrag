@@ -126,5 +126,129 @@
      "spO2SingleValues",
      "items",
      "items"
-   ], {:replace, %{"type" => "number", "nullable" => true}}}
+   ], {:replace, %{"type" => "number", "nullable" => true}}},
+
+  # The spec says this endpoint answers with an array of FitnessAgeDTO. Checked live on
+  # 2026-11-30: Garmin answers with a single object (chronologicalAge, components, fitnessAge,
+  # lastUpdated, previousFitnessAge).
+  {[
+     "paths",
+     "/fitnessage-service/fitnessage/v2/{calendarDate}",
+     "get",
+     "responses",
+     "200",
+     "content",
+     "application/json",
+     "schema"
+   ], {:replace, %{"$ref" => "#/components/schemas/FitnessAgeDTO"}}},
+
+  # The spec types updateDate as ConnectDate (a date), but its description says "Date and
+  # time". Checked live on 2026-11-30: Garmin sends a datetime like 9999-99-99T99:99:99.9,
+  # exactly like createDate, which the spec types as ConnectTimestamp. Same shape as createDate.
+  {["components", "schemas", "UserGoalDTO", "properties", "updateDate"],
+   {:replace,
+    %{
+      "allOf" => [%{"$ref" => "#/components/schemas/ConnectTimestamp"}],
+      "description" => "Date and time when the goal was last updated."
+    }}},
+
+  # The spec says a plain string. Its own description says yyyy-MM-dd, and checked live on
+  # 2026-11-30 that is what Garmin sends, so it decodes to a Date like daily_steps' calendarDate.
+  {["components", "schemas", "DailySleepDTO", "properties", "calendarDate"],
+   {:replace,
+    %{
+      "type" => "string",
+      "format" => "date",
+      "description" => "Calendar date the sleep is associated with, in yyyy-MM-dd format."
+    }}},
+
+  # The keys below are in live responses but not in the spec, so the decoders dropped them.
+  # Checked live on 2026-11-30: only key paths and JSON types were looked at, never values.
+  # `{:merge, ...}` raises once Garmin declares a key itself: then remove it from here.
+  #
+  # Seen in daily_sleep and daily_sleep_summaries.
+  {["components", "schemas", "DailySleepDTO", "properties"],
+   {:merge,
+    %{
+      "retro" => %{
+        "type" => "boolean",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}},
+
+  # Seen in activity, at metadataDTO.userInfoDto.
+  {["components", "schemas", "UserInfoDto", "properties"],
+   {:merge,
+    %{
+      "userPro" => %{
+        "type" => "boolean",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}},
+
+  # Seen in daily_summaries, at data[].hydration.
+  {["components", "schemas", "HydrationV2DTO", "properties"],
+   {:merge,
+    %{
+      "consumedInMl" => %{
+        "type" => "integer",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}},
+
+  # Seen in daily_user_summary, at bodyBatteryActivityEventList[]. eventUpdateTimeGmt is a
+  # zoneless GMT string like 9999-99-99T99:99:99, which the UTC DateTime decoding handles.
+  {["components", "schemas", "BodyBatteryActivityEventDTO", "properties"],
+   {:merge,
+    %{
+      "activityId" => %{
+        "type" => "integer",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "activityName" => %{
+        "type" => "string",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "activityType" => %{
+        "type" => "string",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "deviceId" => %{
+        "type" => "integer",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "eventUpdateTimeGmt" => %{
+        "type" => "string",
+        "format" => "date-time",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}},
+
+  # Seen in daily_vo2_max, at generic.
+  {["components", "schemas", "VO2MaxDTO", "properties"],
+   {:merge,
+    %{
+      "sport" => %{
+        "type" => "string",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "subSport" => %{
+        "type" => "string",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}},
+
+  # Seen in weight_summaries, at dailyWeightSummaries[].latestWeight.
+  {["components", "schemas", "DateWeightDTO", "properties"],
+   {:merge,
+    %{
+      "samplePk" => %{
+        "type" => "integer",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      },
+      "sourceType" => %{
+        "type" => "string",
+        "description" => "Not in Garmin's spec; seen in live responses."
+      }
+    }}}
 ]

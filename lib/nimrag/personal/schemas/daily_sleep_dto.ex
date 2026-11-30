@@ -37,6 +37,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
   * `next_sleep_need` - Sleep need information for the upcoming night.
   * `number_of_events_below_threshold` - Number of SpO2 readings that fell below the configured alert threshold (spo2Threshold) during sleep.
   * `rem_sleep_seconds` - Duration in seconds spent in REM sleep.
+  * `retro` - Not in Garmin's spec; seen in live responses.
   * `sleep_alignment` - Sleep alignment (optimal sleep window) information for this sleep.
   * `sleep_end_timestamp_gmt` - End of the confirmed/final sleep window, in UTC, in ms.
   * `sleep_end_timestamp_local` - End of the confirmed/final sleep window, in user's local timezone offset, in ms.
@@ -71,7 +72,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
           awake_count: nil | integer(),
           awake_sleep_seconds: nil | integer(),
           breathing_disruption_severity: nil | String.t(),
-          calendar_date: nil | String.t(),
+          calendar_date: nil | Date.t(),
           daily_nap_dtos: nil | [DailyNapDTO.t()],
           deep_sleep_seconds: nil | integer(),
           device_rem_capable: nil | boolean(),
@@ -86,6 +87,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
           next_sleep_need: nil | SleepNeedDTO.t(),
           number_of_events_below_threshold: nil | integer(),
           rem_sleep_seconds: nil | integer(),
+          retro: nil | boolean(),
           sleep_alignment: nil | SleepAlignmentDto.t(),
           sleep_end_timestamp_gmt: nil | DateTime.t(),
           sleep_end_timestamp_local: nil | NaiveDateTime.t(),
@@ -136,6 +138,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
     :next_sleep_need,
     :number_of_events_below_threshold,
     :rem_sleep_seconds,
+    :retro,
     :sleep_alignment,
     :sleep_end_timestamp_gmt,
     :sleep_end_timestamp_local,
@@ -176,7 +179,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
       optional({"awakeCount", :awake_count}) => nullable(int()),
       optional({"awakeSleepSeconds", :awake_sleep_seconds}) => nullable(int()),
       optional({"breathingDisruptionSeverity", :breathing_disruption_severity}) => nullable(str()),
-      optional({"calendarDate", :calendar_date}) => nullable(str()),
+      optional({"calendarDate", :calendar_date}) => nullable(date()),
       optional({"dailyNapDTOS", :daily_nap_dtos}) => nullable(list(DailyNapDTO.schematic())),
       optional({"deepSleepSeconds", :deep_sleep_seconds}) => nullable(int()),
       optional({"deviceRemCapable", :device_rem_capable}) => nullable(bool()),
@@ -192,6 +195,7 @@ defmodule Nimrag.Personal.Schemas.DailySleepDTO do
       optional({"numberOfEventsBelowThreshold", :number_of_events_below_threshold}) =>
         nullable(int()),
       optional({"remSleepSeconds", :rem_sleep_seconds}) => nullable(int()),
+      optional({"retro", :retro}) => nullable(bool()),
       optional({"sleepAlignment", :sleep_alignment}) => nullable(SleepAlignmentDto.schematic()),
       optional({"sleepEndTimestampGMT", :sleep_end_timestamp_gmt}) => nullable(datetime()),
       optional({"sleepEndTimestampLocal", :sleep_end_timestamp_local}) =>

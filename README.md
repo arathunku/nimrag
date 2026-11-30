@@ -153,8 +153,10 @@ $ mix check
 
 The generator fails when the spec has an endpoint that has no function name yet. Add the
 name to `priv/specs/personal/operations.exs` and generate again. When Garmin's spec
-contradicts itself, record the fix in `priv/specs/personal/overrides.exs` and explain it in
-a comment there. `mix check` and CI run `mix nimrag.gen personal --check`, which fails when
+contradicts itself or what Garmin sends, record the fix in
+`priv/specs/personal/overrides.exs` and explain it in a comment there. Keys Garmin sends but
+the spec omits are added with a `{:merge, map}` override. The generator fails once the spec
+declares one of those keys itself, so you can delete that override. `mix check` and CI run `mix nimrag.gen personal --check`, which fails when
 the generated files are out of date.
 
 The generator lives in `codegen/`. It is compiled only in the dev and test environments and

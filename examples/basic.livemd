@@ -93,6 +93,11 @@ if !from_value || !to_value do
   Kino.interrupt!(:error, "Input required")
 end
 
+# Garmin returns daily steps for at most 28 days, both ends included.
+if Date.diff(to_value, from_value) not in 0..27 do
+  Kino.interrupt!(:error, "Pick a range of 1 to 28 days")
+end
+
 {:ok, steps_daily, client} = Nimrag.Personal.daily_steps(client, from_value, to_value)
 
 steps =

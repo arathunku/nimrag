@@ -4,7 +4,7 @@
 <!-- ### Enhancements -->
 <!-- ### Backwards incompatible changes -->
 
-## Unreleased
+## 0.2.0 (2026-11-30)
 
 ### Backwards incompatible changes
 

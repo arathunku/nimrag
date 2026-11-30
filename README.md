@@ -160,6 +160,6 @@ is not part of the Hex package.
 
 ## License
 
-Copyright © 2024 Michal Forys
+Copyright © 2026 Michal Forys
 
 This project is licensed under the MIT license.
